@@ -285,6 +285,33 @@
     }
   }
 
+  &.is-deleted {
+    > .message-content-wrapper {
+      opacity: 0.7;
+    }
+
+    &::after {
+      content: '🗑️';
+      position: absolute;
+      right: 0.25rem;
+      bottom: 0.125rem;
+      z-index: 2;
+      color: #ff3b30;
+      font-size: 0.875rem;
+      line-height: 1;
+      pointer-events: none;
+    }
+
+    &.own::after {
+      right: auto;
+      left: 0.25rem;
+    }
+  }
+
+  &.is-deleted-hidden {
+    display: none !important;
+  }
+
   &.is-deleting {
     > .Avatar,
     > .message-content-wrapper {
