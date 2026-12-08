@@ -4665,3 +4665,11 @@
 "SettingsKeywordsLastSeen" = "online, last seen, status";
 "SettingsKeywordsLogOut" = "log out, sign out, exit";
 "SettingsSearchEmpty" = "Start typing to find a setting";
+"GhostMode" = "Ghost Mode";
+"GhostModeAbout" = "Keep this web session marked offline while you use it. Other Telegram sessions may still affect your status."; 
+"SaveDeletedMessages" = "Save deleted messages";
+"SaveDeletedMessagesAbout" = "Keep a local copy of messages received before they are deleted."; 
+"DeletedMessagesArchive" = "Deleted messages";
+"DeletedMessageAttachment" = "Media or attachment";
+"DeletedMessagesEmpty" = "No deleted messages saved yet."; 
+"ClearDeletedMessages" = "Clear archive";
