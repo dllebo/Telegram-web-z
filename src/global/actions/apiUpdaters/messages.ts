@@ -1000,20 +1000,26 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
 
     case 'deleteMessages': {
       const { ids, chatId } = update;
+      const targetChatIds = chatId
+        ? [chatId]
+        : Object.keys(global.messages.byChatId).filter((id) => !isChannelId(id));
+      let hasPreservedMessages = false;
 
-      if (global.settings.byKey.shouldSaveDeletedMessages) {
-        const targetChatIds = chatId
-          ? [chatId]
-          : Object.keys(global.messages.byChatId).filter((id) => !isChannelId(id));
+      // Preserve deleted messages regardless of the visibility toggle.
+      // The toggle only controls whether Message renders them or hides them.
+      targetChatIds.forEach((targetChatId) => {
+        ids.forEach((id) => {
+          if (!selectChatMessage(global, targetChatId, id)) return;
 
-        targetChatIds.forEach((targetChatId) => {
-          ids.forEach((id) => {
-            if (selectChatMessage(global, targetChatId, id)) {
-              global = updateChatMessage(global, targetChatId, id, { isDeleted: true });
-            }
+          global = updateChatMessage(global, targetChatId, id, {
+            isDeleted: true,
+            isDeleting: undefined,
           });
+          hasPreservedMessages = true;
         });
+      });
 
+      if (hasPreservedMessages) {
         setGlobal(global);
       } else {
         deleteMessages(global, chatId, ids, actions);
