@@ -994,6 +994,13 @@ function reduceMessages<T extends GlobalState>(global: T): GlobalState['messages
     webPageById: pickTruthy(global.messages.webPageById, webPageIdsToSave),
     sponsoredByChatId: {},
     playbackByChatId: {},
+    deletedByChatId: Object.entries(global.messages.deletedByChatId).reduce((acc, [chatId, records]) => {
+      acc[chatId] = records.map(({ message, deletedAt }) => ({
+        message: omitLocalPaidReactions(omitLocalMedia(message)),
+        deletedAt,
+      }));
+      return acc;
+    }, {} as GlobalState['messages']['deletedByChatId']),
   };
 }
 
