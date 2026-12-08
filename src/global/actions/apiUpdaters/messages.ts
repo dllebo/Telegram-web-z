@@ -134,6 +134,7 @@ import {
 } from '../../selectors/threads';
 
 const ANIMATION_DELAY = 350;
+const MAX_ARCHIVED_MESSAGES_PER_CHAT = 100;
 const VIDEO_PROCESSING_NOTIFICATION_DELAY = 1000;
 let lastVideoProcessingNotificationTime = 0;
 
@@ -1676,9 +1677,54 @@ export function deleteThread<T extends GlobalState>(
   deleteMessages(global, chatId, unique([...messageIds, ...storedIds]), actions);
 }
 
+function archiveDeletedMessages<T extends GlobalState>(global: T, chatId: string | undefined, ids: number[]) {
+  if (!global.settings.byKey.shouldSaveDeletedMessages) {
+    return global;
+  }
+
+  const messagesByChatId: Record<string, ApiMessage[]> = {};
+  ids.forEach((id) => {
+    const targetChatId = chatId || selectCommonBoxChatId(global, id);
+    if (!targetChatId) return;
+
+    const message = selectChatMessage(global, targetChatId, id);
+    if (!message) return;
+
+    (messagesByChatId[targetChatId] ||= []).push(message);
+  });
+
+  if (!Object.keys(messagesByChatId).length) {
+    return global;
+  }
+
+  const deletedByChatId = { ...global.messages.deletedByChatId };
+  const deletedAt = getServerTime();
+
+  Object.entries(messagesByChatId).forEach(([targetChatId, messages]) => {
+    const existingRecords = deletedByChatId[targetChatId] || [];
+    const existingIds = new Set(existingRecords.map(({ message }) => message.id));
+    const newRecords = messages
+      .filter((message) => !existingIds.has(message.id))
+      .map((message) => ({ message, deletedAt }));
+
+    if (newRecords.length) {
+      deletedByChatId[targetChatId] = [...existingRecords, ...newRecords].slice(-MAX_ARCHIVED_MESSAGES_PER_CHAT);
+    }
+  });
+
+  return {
+    ...global,
+    messages: {
+      ...global.messages,
+      deletedByChatId,
+    },
+  };
+}
+
 export function deleteMessages<T extends GlobalState>(
   global: T, chatId: string | undefined, ids: number[], actions: RequiredGlobalActions,
 ) {
+  global = archiveDeletedMessages(global, chatId, ids);
   if (chatId) {
     global = deleteMessageWidgetStorage(global, chatId, ids);
   } else {
