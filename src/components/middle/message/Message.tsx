@@ -870,7 +870,7 @@ const Message = ({
     ) || isLocal)) {
       requestEffect();
     }
-  }, [effect, isLocal, memoFirstUnreadIdRef, messageId, sticker?.hasEffect]);
+  }, [effect, isLocal, memoFirstUnreadIdRef, message.isDeleted, messageId, sticker?.hasEffect]);
 
   useEffect(() => {
     if (!message.isDeleted && dice && ((
@@ -878,7 +878,7 @@ const Message = ({
     ) || isLocal)) {
       requestDiceEffect();
     }
-  }, [dice, memoFirstUnreadIdRef, messageId, isLocal]);
+  }, [dice, isLocal, memoFirstUnreadIdRef, message.isDeleted, messageId]);
 
   const textForLanguageDetection = useMemo(
     () => !message.isDeleted && textMessage && extractMessageText(textMessage)?.text,
@@ -2118,7 +2118,7 @@ const Message = ({
           {withAppendix && <MessageAppendix isOwn={isOwn} />}
           {withQuickReactionButton && quickReactionPosition === 'in-content' && renderQuickReactionButton()}
         </div>
-        {message.inlineButtons && (
+        {!message.isDeleted && message.inlineButtons && (
           <InlineButtons
             inlineButtons={message.inlineButtons}
             isReceipt={Boolean(invoice?.receiptMessageId)}
@@ -2126,7 +2126,7 @@ const Message = ({
             onClick={handleInlineButtonClick}
           />
         )}
-        {additionalInlineButtons && (
+        {!message.isDeleted && additionalInlineButtons && (
           <InlineButtons
             inlineButtons={additionalInlineButtons}
             isEphemeral={message.isEphemeral}
