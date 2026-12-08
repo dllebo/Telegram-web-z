@@ -262,6 +262,7 @@ type OwnProps = {
 
 type StateProps = {
   theme: ThemeKey;
+  shouldSaveDeletedMessages?: boolean;
   forceSenderName?: boolean;
   sender?: ApiPeer;
   canShowSender: boolean;
@@ -396,6 +397,7 @@ const Message = ({
   transcribedText,
   isLastInList,
   theme,
+  shouldSaveDeletedMessages,
   forceSenderName,
   sender,
   canShowSender,
@@ -836,6 +838,8 @@ const Message = ({
     isFocused && !noFocusHighlight && 'focused',
     isForwarding && 'is-forwarding',
     isPlayingDeleteAnimation && 'is-deleting',
+    message.isDeleted && shouldSaveDeletedMessages && 'is-deleted',
+    message.isDeleted && !shouldSaveDeletedMessages && 'is-deleted-hidden',
     isInDocumentGroup && 'is-in-document-group',
     isAlbum && 'is-album',
     message.hasUnreadMention && 'has-unread-mention',
@@ -2346,6 +2350,7 @@ export default memo(withGlobal<OwnProps>(
 
     return {
       theme: selectTheme(global),
+      shouldSaveDeletedMessages: Boolean(global.settings.byKey.shouldSaveDeletedMessages),
       forceSenderName,
       sender,
       canShowSender,
