@@ -287,15 +287,11 @@
 
   &.is-deleted {
     > .message-content-wrapper {
+      position: relative;
       opacity: 0.7;
-
-      // Archived messages can remain in history for a long time. Let the browser
-      // skip painting their off-screen contents until they approach the viewport.
-      content-visibility: auto;
-      contain-intrinsic-size: auto 3rem;
     }
 
-    > .message-deleted-icon {
+    > .message-content-wrapper > .message-deleted-icon {
       position: absolute;
       bottom: 0.1875rem;
       z-index: 2;
@@ -305,13 +301,13 @@
       pointer-events: none;
     }
 
-    // Incoming: right side. Outgoing: left side. Keep the marker inside the row.
-    &:not(.own) > .message-deleted-icon {
-      right: 0.375rem;
+    // Keep the marker attached to the bubble, not at the edge of the full row.
+    &:not(.own) > .message-content-wrapper > .message-deleted-icon {
+      right: -1.125rem;
     }
 
-    &.own > .message-deleted-icon {
-      left: 0.375rem;
+    &.own > .message-content-wrapper > .message-deleted-icon {
+      left: -1.125rem;
     }
   }
 
