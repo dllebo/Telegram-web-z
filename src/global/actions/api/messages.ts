@@ -1641,12 +1641,15 @@ addActionHandler('stopTypingDraft', async (global, actions, payload): Promise<vo
   if (!peer || draftId !== randomId) return;
 
   actions.apiUpdate({ '@type': 'updateChatTypingDraftStopped', chatId, threadId, id: randomId });
-  await callApi('sendMessageAction', { peer, threadId, action: { type: 'stopDraft', randomId } });
+  if (!global.settings.byKey.isGhostModeEnabled) {
+    await callApi('sendMessageAction', { peer, threadId, action: { type: 'stopDraft', randomId } });
+  }
 });
 
 addActionHandler('sendMessageAction', async (global, actions, payload): Promise<void> => {
   const { action, chatId, threadId } = payload;
   if (global.connectionState !== 'connectionStateReady') return;
+  if (global.settings.byKey.isGhostModeEnabled) return;
   if (selectIsChatWithSelf(global, chatId)) return;
 
   const chat = selectChat(global, chatId)!;
@@ -1686,11 +1689,15 @@ addActionHandler('markMessageListRead', (global, actions, payload): ActionReturn
     return undefined;
   }
 
-  runDebouncedForMarkRead(() => {
-    void callApi('markMessageListRead', {
-      chat, threadId, maxId,
+  if (!global.settings.byKey.isGhostModeEnabled) {
+    runDebouncedForMarkRead(() => {
+      // Re-check at execution time in case Ghost Mode was enabled while debounced.
+      if (getGlobal().settings.byKey.isGhostModeEnabled) return;
+      void callApi('markMessageListRead', {
+        chat, threadId, maxId,
+      });
     });
-  });
+  }
 
   if (chatId === SERVICE_NOTIFICATIONS_USER_ID) {
     global = {
@@ -1726,6 +1733,9 @@ addActionHandler('markMessageListRead', (global, actions, payload): ActionReturn
 const pendingMediaReadIdsByChat = new Map<string, Set<number>>();
 
 addActionHandler('markMessagesRead', async (global, actions, payload): Promise<void> => {
+  // Do not notify Telegram that media in this chat was opened while Ghost Mode is active.
+  if (global.settings.byKey.isGhostModeEnabled) return;
+
   const { chatId, messageIds } = payload;
   const chat = selectChat(global, chatId);
   if (!chat) {
