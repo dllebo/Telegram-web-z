@@ -135,6 +135,7 @@ import {
 
 const ANIMATION_DELAY = 350;
 const MAX_ARCHIVED_MESSAGES_PER_CHAT = 100;
+const MAX_ARCHIVED_MESSAGES_TOTAL = 1000;
 const VIDEO_PROCESSING_NOTIFICATION_DELAY = 1000;
 let lastVideoProcessingNotificationTime = 0;
 
@@ -1715,6 +1716,26 @@ function archiveDeletedMessages<T extends GlobalState>(global: T, chatId: string
       deletedByChatId[targetChatId] = [...existingRecords, ...newRecords].slice(-MAX_ARCHIVED_MESSAGES_PER_CHAT);
     }
   });
+
+  const allRecords = Object.entries(deletedByChatId)
+    .flatMap(([targetChatId, records]) => records.map((record) => ({ ...record, chatId: targetChatId })));
+
+  if (allRecords.length > MAX_ARCHIVED_MESSAGES_TOTAL) {
+    const retainedRecords = allRecords
+      .sort((a, b) => a.deletedAt - b.deletedAt)
+      .slice(-MAX_ARCHIVED_MESSAGES_TOTAL);
+    const retainedByChatId: typeof deletedByChatId = {};
+
+    retainedRecords.forEach(({ chatId: targetChatId, ...record }) => {
+      (retainedByChatId[targetChatId] ||= []).push(record);
+    });
+
+    Object.keys(deletedByChatId).forEach((targetChatId) => {
+      if (!retainedByChatId[targetChatId]) delete deletedByChatId[targetChatId];
+    });
+
+    Object.assign(deletedByChatId, retainedByChatId);
+  }
 
   return {
     ...global,
