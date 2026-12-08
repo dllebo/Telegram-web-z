@@ -1000,6 +1000,11 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
 
     case 'deleteMessages': {
       const { ids, chatId } = update;
+
+      // Store a durable copy before marking the message in the live chat state.
+      // Visibility is controlled separately by the setting.
+      global = archiveDeletedMessages(global, chatId, ids);
+
       const targetChatIds = chatId
         ? [chatId]
         : Object.keys(global.messages.byChatId).filter((id) => !isChannelId(id));
@@ -1701,10 +1706,6 @@ export function deleteThread<T extends GlobalState>(
 }
 
 function archiveDeletedMessages<T extends GlobalState>(global: T, chatId: string | undefined, ids: number[]) {
-  if (!global.settings.byKey.shouldSaveDeletedMessages) {
-    return global;
-  }
-
   const targetChatIds = chatId
     ? [chatId]
     : Object.keys(global.messages.byChatId).filter((id) => !isChannelId(id));
