@@ -1,7 +1,8 @@
 import { memo, useEffect, useMemo } from '../../../lib/teact/teact';
 import { getActions, withGlobal } from '../../../global';
+import { getMessageText } from '../../../global/helpers';
 
-import type { ApiPrivacySettings } from '../../../api/types';
+import type { ApiMessage, ApiPrivacySettings } from '../../../api/types';
 import type { GlobalState } from '../../../global/types';
 import { SettingsScreens } from '../../../types';
 
@@ -50,6 +51,9 @@ type StateProps = {
   defaultHistoryTtl?: number;
   passkeyCount?: number;
   arePasskeysAvailable?: boolean;
+  isGhostModeEnabled?: boolean;
+  shouldSaveDeletedMessages?: boolean;
+  deletedMessages: Array<{ message: ApiMessage; deletedAt: number }>;
 };
 
 const DAYS_PER_MONTH = 30;
@@ -63,6 +67,9 @@ const SettingsPrivacy = ({
   webAuthCount,
   passkeyCount,
   arePasskeysAvailable,
+  isGhostModeEnabled,
+  shouldSaveDeletedMessages,
+  deletedMessages,
   isSensitiveEnabled,
   canChangeSensitive,
   canDisplayAutoarchiveSetting,
@@ -93,6 +100,9 @@ const SettingsPrivacy = ({
     openAgeVerificationModal,
     loadPasskeys,
     openPasskeyModal,
+    setSettingOption,
+    updateIsOnline,
+    clearDeletedMessages,
   } = getActions();
 
   useEffect(() => {
@@ -128,6 +138,15 @@ const SettingsPrivacy = ({
     updateGlobalPrivacySettings({
       shouldArchiveAndMuteNewNonContact: isEnabled,
     });
+  });
+
+  const handleGhostModeChange = useLastCallback((isEnabled: boolean) => {
+    setSettingOption({ isGhostModeEnabled: isEnabled });
+    updateIsOnline({ isOnline: !isEnabled });
+  });
+
+  const handleSaveDeletedMessagesChange = useLastCallback((isEnabled: boolean) => {
+    setSettingOption({ shouldSaveDeletedMessages: isEnabled });
   });
 
   const handleChatInTitleChange = useLastCallback((isChecked: boolean) => {
@@ -211,6 +230,52 @@ const SettingsPrivacy = ({
 
   return (
     <div className="settings-content custom-scroll">
+      <Island>
+        <Checkbox
+          label={lang('GhostMode')}
+          subLabel={lang('GhostModeAbout')}
+          checked={Boolean(isGhostModeEnabled)}
+          onCheck={handleGhostModeChange}
+        />
+        <Checkbox
+          label={lang('SaveDeletedMessages')}
+          subLabel={lang('SaveDeletedMessagesAbout')}
+          checked={Boolean(shouldSaveDeletedMessages)}
+          onCheck={handleSaveDeletedMessagesChange}
+        />
+      </Island>
+
+      {deletedMessages.length > 0 ? (
+        <>
+          <IslandTitle dir={lang.isRtl ? 'rtl' : undefined}>
+            {lang('DeletedMessagesArchive')}
+          </IslandTitle>
+          <Island>
+            {deletedMessages.slice(0, 50).map(({ message, deletedAt }) => (
+              <ListItem key={`${message.chatId}-${message.id}`} narrow>
+                <div className="multiline-item">
+                  <span className="title" dir="auto">
+                    {getMessageText(message)?.text || lang('DeletedMessageAttachment')}
+                  </span>
+                  <span className="subtitle">
+                    {new Date(deletedAt * 1000).toLocaleString()}
+                  </span>
+                </div>
+              </ListItem>
+            ))}
+            <ListItem narrow onClick={clearDeletedMessages}>
+              {lang('ClearDeletedMessages')}
+            </ListItem>
+          </Island>
+        </>
+      ) : shouldSaveDeletedMessages ? (
+        <Island>
+          <div className="settings-item__current-value">
+            {lang('DeletedMessagesEmpty')}
+          </div>
+        </Island>
+      ) : undefined}
+
       <Island>
         <ListItem
           icon="block-filled"
@@ -548,8 +613,15 @@ export default memo(withGlobal<OwnProps>(
     const isCurrentUserFrozen = selectIsCurrentUserFrozen(global);
     const isCurrentUserPremium = selectIsCurrentUserPremium(global);
 
+    const deletedMessages = Object.values(global.messages.deletedByChatId)
+      .flat()
+      .sort((a, b) => b.deletedAt - a.deletedAt);
+
     return {
       isCurrentUserPremium,
+      isGhostModeEnabled: Boolean(global.settings.byKey.isGhostModeEnabled),
+      shouldSaveDeletedMessages: Boolean(global.settings.byKey.shouldSaveDeletedMessages),
+      deletedMessages,
       hasPassword,
       hasPasscode: Boolean(hasPasscode),
       blockedCount: blocked.totalCount,
