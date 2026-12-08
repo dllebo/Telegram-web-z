@@ -36,9 +36,13 @@ jobs:
 
       - name: TypeScript and lint checks
         run: npm run check:ts
+        env:
+          NODE_OPTIONS: --max-old-space-size=5120
 
       - name: Build web client
         run: npm run build:production
+        env:
+          NODE_OPTIONS: --max-old-space-size=5120
 
       - name: Upload built web client
         uses: actions/upload-artifact@v4
