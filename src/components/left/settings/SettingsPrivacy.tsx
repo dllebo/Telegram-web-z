@@ -1,12 +1,11 @@
 import { memo, useEffect, useMemo } from '../../../lib/teact/teact';
 import { getActions, withGlobal } from '../../../global';
 
-import type { ApiMessage, ApiPrivacySettings } from '../../../api/types';
+import type { ApiPrivacySettings } from '../../../api/types';
 import type { GlobalState } from '../../../global/types';
 import { SettingsScreens } from '../../../types';
 
 import { ACCOUNT_TTL_OPTIONS } from '../../../config';
-import { getMessageText } from '../../../global/helpers';
 import {
   selectCanSetPasscode, selectIsCurrentUserFrozen,
   selectIsCurrentUserPremium,
@@ -53,7 +52,6 @@ type StateProps = {
   arePasskeysAvailable?: boolean;
   isGhostModeEnabled?: boolean;
   shouldSaveDeletedMessages?: boolean;
-  deletedMessages: Array<{ message: ApiMessage; deletedAt: number }>;
 };
 
 const DAYS_PER_MONTH = 30;
@@ -69,7 +67,6 @@ const SettingsPrivacy = ({
   arePasskeysAvailable,
   isGhostModeEnabled,
   shouldSaveDeletedMessages,
-  deletedMessages,
   isSensitiveEnabled,
   canChangeSensitive,
   canDisplayAutoarchiveSetting,
@@ -102,7 +99,6 @@ const SettingsPrivacy = ({
     openPasskeyModal,
     setSettingOption,
     updateIsOnline,
-    clearDeletedMessages,
   } = getActions();
 
   useEffect(() => {
@@ -147,10 +143,6 @@ const SettingsPrivacy = ({
 
   const handleSaveDeletedMessagesChange = useLastCallback((isEnabled: boolean) => {
     setSettingOption({ shouldSaveDeletedMessages: isEnabled });
-  });
-
-  const handleClearDeletedMessages = useLastCallback(() => {
-    clearDeletedMessages();
   });
 
   const handleChatInTitleChange = useLastCallback((isChecked: boolean) => {
@@ -248,37 +240,6 @@ const SettingsPrivacy = ({
           onCheck={handleSaveDeletedMessagesChange}
         />
       </Island>
-
-      {deletedMessages.length > 0 ? (
-        <>
-          <IslandTitle dir={lang.isRtl ? 'rtl' : undefined}>
-            {lang('DeletedMessagesArchive')}
-          </IslandTitle>
-          <Island>
-            {deletedMessages.slice(0, 50).map(({ message, deletedAt }) => (
-              <ListItem key={`${message.chatId}-${message.id}`} narrow>
-                <div className="multiline-item">
-                  <span className="title" dir="auto">
-                    {getMessageText(message)?.text || lang('DeletedMessageAttachment')}
-                  </span>
-                  <span className="subtitle">
-                    {new Date(deletedAt * 1000).toLocaleString()}
-                  </span>
-                </div>
-              </ListItem>
-            ))}
-            <ListItem narrow onClick={handleClearDeletedMessages}>
-              {lang('ClearDeletedMessages')}
-            </ListItem>
-          </Island>
-        </>
-      ) : shouldSaveDeletedMessages ? (
-        <Island>
-          <div className="settings-item__current-value">
-            {lang('DeletedMessagesEmpty')}
-          </div>
-        </Island>
-      ) : undefined}
 
       <Island>
         <ListItem
@@ -617,15 +578,10 @@ export default memo(withGlobal<OwnProps>(
     const isCurrentUserFrozen = selectIsCurrentUserFrozen(global);
     const isCurrentUserPremium = selectIsCurrentUserPremium(global);
 
-    const deletedMessages = Object.values(global.messages.deletedByChatId)
-      .flat()
-      .sort((a, b) => b.deletedAt - a.deletedAt);
-
     return {
       isCurrentUserPremium,
       isGhostModeEnabled: Boolean(global.settings.byKey.isGhostModeEnabled),
       shouldSaveDeletedMessages: Boolean(global.settings.byKey.shouldSaveDeletedMessages),
-      deletedMessages,
       hasPassword,
       hasPasscode: Boolean(hasPasscode),
       blockedCount: blocked.totalCount,
