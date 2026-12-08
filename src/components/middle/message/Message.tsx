@@ -540,7 +540,7 @@ const Message = ({
   const [declineReason, setDeclineReason] = useState('');
   const { isMobile, isTouchScreen } = useAppLayout();
 
-  useOnIntersect(bottomMarkerRef, isTypingDraft || isLocalOnly ? undefined : observeIntersectionForBottom);
+  useOnIntersect(bottomMarkerRef, message.isDeleted || isTypingDraft || isLocalOnly ? undefined : observeIntersectionForBottom);
 
   const {
     isContextMenuOpen,
@@ -600,6 +600,7 @@ const Message = ({
     && !isQuickPreview
     && !isLocal
     && !isLocalOnly
+    && !message.isDeleted
     && readMetricsMessage.viewsCount !== undefined;
   const hasMessageReply = isReplyToMessage(message) && !shouldHideReply
     && (!isEphemeralReply || Boolean(replyMessage))
@@ -2399,8 +2400,9 @@ export default memo(withGlobal<OwnProps>(
       isPinnedList: messageListType === 'pinned',
       isPinned,
       isMessagePrimaryEditedDateEnabled: Boolean(global.appConfig.isMessagePrimaryEditedDateEnabled),
-      canAutoLoadMedia: selectCanAutoLoadMedia(global, message),
-      canAutoPlayMedia: selectCanAutoPlayMedia(global, message),
+      // Archived messages should not trigger media downloads or playback while scrolling.
+      canAutoLoadMedia: !message.isDeleted && selectCanAutoLoadMedia(global, message),
+      canAutoPlayMedia: !message.isDeleted && selectCanAutoPlayMedia(global, message),
       autoLoadFileMaxSizeMb: global.settings.byKey.autoLoadFileMaxSizeMb,
       shouldLoopStickers: selectShouldLoopStickers(global),
       repliesThreadInfo,
