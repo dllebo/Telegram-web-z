@@ -2335,7 +2335,19 @@ async function loadViewportMessages<T extends GlobalState>(
   const localMessages = chatId === SERVICE_NOTIFICATIONS_USER_ID
     ? global.serviceNotifications.filter(({ isDeleted }) => !isDeleted).map(({ message }) => message)
     : typingDraftMessages;
-  const allMessages = ([] as ApiMessage[]).concat(messages, localMessages);
+
+  // Deleted messages are absent from Telegram's server history. Re-add the
+  // locally archived copies to the same thread so they survive reloads.
+  const archivedMessages = (global.messages.deletedByChatId[chatId] || [])
+    .map(({ message }) => message)
+    .filter((message) => selectThreadIdFromMessage(global, message) === threadId)
+    .map((message) => ({
+      ...message,
+      isDeleted: true,
+      isDeleting: undefined,
+    }));
+
+  const allMessages = ([] as ApiMessage[]).concat(messages, archivedMessages, localMessages);
   const byId = buildCollectionByKey(allMessages, 'id');
   const ids = Object.keys(byId).map(Number);
 
