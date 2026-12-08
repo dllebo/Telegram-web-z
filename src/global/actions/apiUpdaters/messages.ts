@@ -1000,6 +1000,7 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
     case 'deleteMessages': {
       const { ids, chatId } = update;
 
+      global = archiveDeletedMessages(global, chatId, ids);
       deleteMessages(global, chatId, ids, actions);
       break;
     }
@@ -1682,15 +1683,18 @@ function archiveDeletedMessages<T extends GlobalState>(global: T, chatId: string
     return global;
   }
 
+  const targetChatIds = chatId
+    ? [chatId]
+    : Object.keys(global.messages.byChatId).filter((id) => !isChannelId(id));
   const messagesByChatId: Record<string, ApiMessage[]> = {};
+
   ids.forEach((id) => {
-    const targetChatId = chatId || selectCommonBoxChatId(global, id);
-    if (!targetChatId) return;
+    targetChatIds.forEach((targetChatId) => {
+      const message = selectChatMessage(global, targetChatId, id);
+      if (!message) return;
 
-    const message = selectChatMessage(global, targetChatId, id);
-    if (!message) return;
-
-    (messagesByChatId[targetChatId] ||= []).push(message);
+      (messagesByChatId[targetChatId] ||= []).push(message);
+    });
   });
 
   if (!Object.keys(messagesByChatId).length) {
@@ -1724,7 +1728,6 @@ function archiveDeletedMessages<T extends GlobalState>(global: T, chatId: string
 export function deleteMessages<T extends GlobalState>(
   global: T, chatId: string | undefined, ids: number[], actions: RequiredGlobalActions,
 ) {
-  global = archiveDeletedMessages(global, chatId, ids);
   if (chatId) {
     global = deleteMessageWidgetStorage(global, chatId, ids);
   } else {
