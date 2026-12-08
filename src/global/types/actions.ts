@@ -227,6 +227,7 @@ export interface ActionPayloads {
 
   // settings
   setSettingOption: Partial<AccountSettings> | undefined;
+  clearDeletedMessages: undefined;
   setSharedSettingOption: Partial<SharedState['settings']> | undefined;
   updatePerformanceSettings: Partial<PerformanceType>;
   loadPasswordInfo: undefined;
