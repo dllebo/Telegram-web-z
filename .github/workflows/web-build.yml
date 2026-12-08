@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - feature/ghost-mode-deleted-messages
+  pull_request:
+    branches:
+      - master
   workflow_dispatch:
 
 permissions:
