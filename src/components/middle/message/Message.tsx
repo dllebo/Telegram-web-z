@@ -2137,6 +2137,9 @@ const Message = ({
           />
         )}
       </div>
+      {message.isDeleted && shouldSaveDeletedMessages && (
+        <Icon name="delete" className="message-deleted-icon" />
+      )}
       {contextMenuAnchor && (
         <ContextMenuContainer
           isOpen={isContextMenuOpen}
