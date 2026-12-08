@@ -190,6 +190,7 @@ export const INITIAL_GLOBAL_STATE: GlobalState = {
     pollById: {},
     webPageById: {},
     playbackByChatId: {},
+    deletedByChatId: {},
   },
 
   stories: {
