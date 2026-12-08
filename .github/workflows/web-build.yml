@@ -39,10 +39,22 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=5120
 
+      - name: Verify Telegram API credentials
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: |
+          if [ -z "$TELEGRAM_API_ID" ] || [ -z "$TELEGRAM_API_HASH" ]; then
+            echo "::error::Missing Telegram API credentials. Add TELEGRAM_API_ID and TELEGRAM_API_HASH under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
       - name: Build web client
         run: npm run build:production
         env:
           NODE_OPTIONS: --max-old-space-size=5120
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
 
       - name: Upload built web client
         uses: actions/upload-artifact@v4
