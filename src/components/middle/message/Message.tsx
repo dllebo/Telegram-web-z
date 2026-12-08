@@ -921,7 +921,7 @@ const Message = ({
     || (requestedTranslationLanguage ? currentTranslatedText : undefined);
   const forcedRichMessage = requestedTranslationLanguage ? currentTranslatedRichMessage : undefined;
   // Quote offsets refer to the original text, not a summary or translation
-  const quoteToHighlight = forcedText || forcedRichMessage ? undefined : focusedQuote;
+  const quoteToHighlight = message.isDeleted || forcedText || forcedRichMessage ? undefined : focusedQuote;
   const textRef = useRef<HTMLDivElement>();
   const richMessage = forcedRichMessage || textMessage?.content.richMessage;
   const shouldHighlight = !message.isDeleted && Boolean(highlight || quoteToHighlight);
@@ -933,8 +933,12 @@ const Message = ({
     ? `.todo-list .Checkbox:has(input[value="${focusedTodoItemId}"]) .label, `
     + `.todo-list [data-todo-item-id="${focusedTodoItemId}"]`
     : focusedPollOption !== undefined ? `[data-poll-option="${btoa(focusedPollOption)}"]` : undefined;
-  const highlightedText = forcedText?.text ?? textForLanguageDetection;
-  useTextHighlight(textRef, { text: highlightedText, richTexts: richQuoteTexts, search: highlight });
+  const highlightedText = message.isDeleted ? undefined : (forcedText?.text ?? textForLanguageDetection);
+  useTextHighlight(textRef, {
+    text: highlightedText,
+    richTexts: richQuoteTexts,
+    search: message.isDeleted ? undefined : highlight,
+  });
   const getQuoteRange = useTextHighlight(quoteSelector ? ref : textRef, {
     text: highlightedText,
     richTexts: richQuoteTexts,
