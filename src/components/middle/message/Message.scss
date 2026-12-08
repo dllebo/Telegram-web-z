@@ -290,8 +290,7 @@
       opacity: 0.7;
     }
 
-    &::after {
-      content: '🗑️';
+    > .message-deleted-icon {
       position: absolute;
       right: 0.25rem;
       bottom: 0.125rem;
@@ -302,7 +301,7 @@
       pointer-events: none;
     }
 
-    &.own::after {
+    &.own > .message-deleted-icon {
       right: auto;
       left: 0.25rem;
     }
