@@ -1,12 +1,12 @@
 import { memo, useEffect, useMemo } from '../../../lib/teact/teact';
 import { getActions, withGlobal } from '../../../global';
-import { getMessageText } from '../../../global/helpers';
 
 import type { ApiMessage, ApiPrivacySettings } from '../../../api/types';
 import type { GlobalState } from '../../../global/types';
 import { SettingsScreens } from '../../../types';
 
 import { ACCOUNT_TTL_OPTIONS } from '../../../config';
+import { getMessageText } from '../../../global/helpers';
 import {
   selectCanSetPasscode, selectIsCurrentUserFrozen,
   selectIsCurrentUserPremium,
