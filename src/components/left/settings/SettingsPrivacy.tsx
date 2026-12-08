@@ -149,6 +149,10 @@ const SettingsPrivacy = ({
     setSettingOption({ shouldSaveDeletedMessages: isEnabled });
   });
 
+  const handleClearDeletedMessages = useLastCallback(() => {
+    clearDeletedMessages();
+  });
+
   const handleChatInTitleChange = useLastCallback((isChecked: boolean) => {
     setSharedSettingOption({
       canDisplayChatInTitle: isChecked,
@@ -263,7 +267,7 @@ const SettingsPrivacy = ({
                 </div>
               </ListItem>
             ))}
-            <ListItem narrow onClick={clearDeletedMessages}>
+            <ListItem narrow onClick={handleClearDeletedMessages}>
               {lang('ClearDeletedMessages')}
             </ListItem>
           </Island>
