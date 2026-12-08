@@ -335,6 +335,8 @@ export const INITIAL_GLOBAL_STATE: GlobalState = {
       disallowedGifts: undefined,
       nonContactPeersPaidStars: 0,
       shouldHideReadMarks: false,
+      isGhostModeEnabled: false,
+      shouldSaveDeletedMessages: false,
       canTranslate: false,
       canTranslateChats: true,
       doNotTranslate: [],
