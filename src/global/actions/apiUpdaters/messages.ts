@@ -1001,8 +1001,23 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
     case 'deleteMessages': {
       const { ids, chatId } = update;
 
-      global = archiveDeletedMessages(global, chatId, ids);
-      deleteMessages(global, chatId, ids, actions);
+      if (global.settings.byKey.shouldSaveDeletedMessages) {
+        const targetChatIds = chatId
+          ? [chatId]
+          : Object.keys(global.messages.byChatId).filter((id) => !isChannelId(id));
+
+        targetChatIds.forEach((targetChatId) => {
+          ids.forEach((id) => {
+            if (selectChatMessage(global, targetChatId, id)) {
+              global = updateChatMessage(global, targetChatId, id, { isDeleted: true });
+            }
+          });
+        });
+
+        setGlobal(global);
+      } else {
+        deleteMessages(global, chatId, ids, actions);
+      }
       break;
     }
 
