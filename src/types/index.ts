@@ -193,6 +193,8 @@ export interface AccountSettings {
   shouldDisplayGiftsButton?: boolean;
   disallowedGifts?: ApiDisallowedGiftsSettings;
   shouldHideReadMarks?: boolean;
+  isGhostModeEnabled?: boolean;
+  shouldSaveDeletedMessages?: boolean;
   canTranslate: boolean;
   canTranslateChats: boolean;
   translationLanguage?: string;
