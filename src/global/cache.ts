@@ -378,6 +378,7 @@ function unsafeMigrateCache(cached: GlobalState, initialState: GlobalState) {
     messageStore.ephemeralById ||= {};
     messageStore.anchoredById = {};
   });
+  cached.messages.deletedByChatId ||= initialState.messages.deletedByChatId;
 
   Object.values(cached.messages.webPageById).forEach((webPage) => {
     if (webPage.webpageType === 'full' && webPage.cachedPage && !webPage.cachedPageAudioById) {
