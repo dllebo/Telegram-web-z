@@ -25,8 +25,14 @@ jobs:
           node-version: "24.15"
           cache: npm
 
+      - name: Configure public GitHub dependencies
+        run: |
+          git config --global --add url."https://github.com/".insteadOf "ssh://git@github.com/"
+          git config --global --add url."https://github.com/".insteadOf "git+ssh://git@github.com/"
+          git config --global --add url."https://github.com/".insteadOf "git@github.com:"
+
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --allow-git=all
 
       - name: TypeScript and lint checks
         run: npm run check:ts
