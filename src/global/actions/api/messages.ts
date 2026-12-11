@@ -263,6 +263,23 @@ addActionHandler('loadViewportMessages', (global, actions, payload): ActionRetur
     return;
   }
 
+  // Rehydrate archived messages before checking whether the cached viewport is complete.
+  // Otherwise a full local slice can skip the server fetch that normally merges the archive.
+  const archivedMessages = (global.messages.deletedByChatId[chatId] || [])
+    .map(({ message }) => message)
+    .filter((message) => selectThreadIdFromMessage(global, message) === threadId)
+    .map((message) => ({
+      ...message,
+      isDeleted: true,
+      isDeleting: undefined,
+    }));
+
+  if (archivedMessages.length) {
+    const archivedById = buildCollectionByKey(archivedMessages, 'id');
+    global = addChatMessagesById(global, chatId, archivedById);
+    global = updateListedIds(global, chatId, threadId, archivedMessages.map(({ id }) => id));
+  }
+
   const viewportIds = selectViewportIds(global, chatId, threadId, tabId);
   const listedIds = selectListedIds(global, chatId, threadId);
 
