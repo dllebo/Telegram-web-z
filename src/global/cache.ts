@@ -581,6 +581,45 @@ export function forceUpdateCache() {
   cacheSharedState(reduceSharedState(global.sharedState));
 }
 
+export function persistGlobalCacheImmediately(global: GlobalState = getGlobal()) {
+  if (GLOBAL_STATE_CACHE_DISABLED || Date.now() < cacheUpdateSuspensionTimestamp) {
+    return;
+  }
+
+  const passcodeState = localStorage.getItem(IS_SCREEN_LOCKED_CACHE_KEY);
+  if (passcodeState === 'enabling' || passcodeState === 'disabling') return;
+
+  const hasPasscode = passcodeState === 'true' || passcodeState === 'false';
+  if (!hasPasscode && global.passcode.hasPasscode) return;
+
+  const handleError = (error: unknown) => {
+    // eslint-disable-next-line no-console
+    console.error('Failed to persist deleted-message archive', error);
+  };
+
+  if (hasPasscode) {
+    const passcodeGlobal = global.passcode.hasPasscode ? global : updatePasscodeSettings(global, {
+      hasPasscode: true,
+    });
+    void Promise.all([
+      cacheGlobal(clearGlobalForLockScreen(passcodeGlobal, false)),
+      cacheSharedState(reduceSharedState(global.sharedState)),
+    ]).catch(handleError);
+
+    // Keep archived message content inside the encrypted vault when a passcode is enabled.
+    if (getDek() && !global.passcode.isScreenLocked) {
+      void writeGlobalsVaultForSlot(ACCOUNT_SLOT, serializeGlobal(global)).catch(handleError);
+    }
+    return;
+  }
+
+  // Bypass the normal five-second cache throttle for deletion events.
+  void Promise.all([
+    cacheGlobal(global),
+    cacheSharedState(reduceSharedState(global.sharedState)),
+  ]).catch(handleError);
+}
+
 function reduceGlobal<T extends GlobalState>(global: T) {
   const reducedGlobal: GlobalState = {
     ...INITIAL_GLOBAL_STATE,
