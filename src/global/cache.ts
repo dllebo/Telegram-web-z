@@ -582,7 +582,9 @@ export function forceUpdateCache() {
 }
 
 export function persistGlobalCacheImmediately(global: GlobalState = getGlobal()) {
-  if (GLOBAL_STATE_CACHE_DISABLED || Date.now() < cacheUpdateSuspensionTimestamp) {
+  // Explicit deletion-archive writes must not be dropped during a temporary
+  // suspension of routine cache updates. This is the durable write path.
+  if (GLOBAL_STATE_CACHE_DISABLED) {
     return;
   }
 
