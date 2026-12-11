@@ -80,6 +80,10 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
+          # Every rerun gets a unique artifact name. GitHub keeps artifacts from
+          # previous attempts in the same workflow run, so the default name can
+          # become ambiguous when deploy-pages searches the run.
+          name: github-pages-${{ github.run_attempt }}
           path: dist/
 
       # Deploy in the same runner as the build to avoid the separate deploy job
@@ -88,3 +92,5 @@ jobs:
         if: github.event_name != 'pull_request'
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
