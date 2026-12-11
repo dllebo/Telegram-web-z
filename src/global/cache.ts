@@ -660,9 +660,8 @@ function mergeDeletedMessageArchives(
   const merged = { ...current };
 
   Object.entries(stored).forEach(([chatId, records]) => {
-    const recordsById = new Map(
-      (merged[chatId] || []).map((record) => [record.message.id, record]),
-    );
+    const recordsById = new Map<number, (typeof records)[number]>();
+    (merged[chatId] || []).forEach((record) => recordsById.set(record.message.id, record));
     records.forEach((record) => recordsById.set(record.message.id, record));
     merged[chatId] = Array.from(recordsById.values())
       .sort((a, b) => a.deletedAt - b.deletedAt)
