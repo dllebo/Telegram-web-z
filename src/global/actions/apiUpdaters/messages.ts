@@ -49,6 +49,7 @@ import {
   setGlobal,
 } from '../../index';
 import { scheduleEphemeralExpiration } from '../../intervals';
+import { persistGlobalCacheImmediately } from '../../cache';
 import {
   addChatListIds,
   addMessages,
@@ -1026,6 +1027,7 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
 
       if (hasPreservedMessages) {
         setGlobal(global);
+        persistGlobalCacheImmediately(global);
       } else {
         deleteMessages(global, chatId, ids, actions);
       }
