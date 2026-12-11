@@ -61,6 +61,9 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
 
     case 'updateConnectionState':
       onUpdateConnectionState(global, actions, update);
+      if (update.connectionState === 'connectionStateReady' && global.settings.byKey.isGhostModeEnabled) {
+        actions.updateIsOnline({ isOnline: false });
+      }
       break;
 
     case 'updateSession':

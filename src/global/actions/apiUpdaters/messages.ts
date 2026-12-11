@@ -49,6 +49,7 @@ import {
   setGlobal,
 } from '../../index';
 import { scheduleEphemeralExpiration } from '../../intervals';
+import { persistGlobalCacheImmediately } from '../../cache';
 import {
   addChatListIds,
   addMessages,
@@ -134,6 +135,8 @@ import {
 } from '../../selectors/threads';
 
 const ANIMATION_DELAY = 350;
+const MAX_ARCHIVED_MESSAGES_PER_CHAT = 100;
+const MAX_ARCHIVED_MESSAGES_TOTAL = 1000;
 const VIDEO_PROCESSING_NOTIFICATION_DELAY = 1000;
 let lastVideoProcessingNotificationTime = 0;
 
@@ -999,7 +1002,35 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
     case 'deleteMessages': {
       const { ids, chatId } = update;
 
-      deleteMessages(global, chatId, ids, actions);
+      // Store a durable copy before marking the message in the live chat state.
+      // Visibility is controlled separately by the setting.
+      global = archiveDeletedMessages(global, chatId, ids);
+
+      const targetChatIds = chatId
+        ? [chatId]
+        : Object.keys(global.messages.byChatId).filter((id) => !isChannelId(id));
+      let hasPreservedMessages = false;
+
+      // Preserve deleted messages regardless of the visibility toggle.
+      // The toggle only controls whether Message renders them or hides them.
+      targetChatIds.forEach((targetChatId) => {
+        ids.forEach((id) => {
+          if (!selectChatMessage(global, targetChatId, id)) return;
+
+          global = updateChatMessage(global, targetChatId, id, {
+            isDeleted: true,
+            isDeleting: undefined,
+          });
+          hasPreservedMessages = true;
+        });
+      });
+
+      if (hasPreservedMessages) {
+        setGlobal(global);
+        persistGlobalCacheImmediately(global);
+      } else {
+        deleteMessages(global, chatId, ids, actions);
+      }
       break;
     }
 
@@ -1674,6 +1705,69 @@ export function deleteThread<T extends GlobalState>(
   }
 
   deleteMessages(global, chatId, unique([...messageIds, ...storedIds]), actions);
+}
+
+function archiveDeletedMessages<T extends GlobalState>(global: T, chatId: string | undefined, ids: number[]) {
+  const targetChatIds = chatId
+    ? [chatId]
+    : Object.keys(global.messages.byChatId).filter((id) => !isChannelId(id));
+  const messagesByChatId: Record<string, ApiMessage[]> = {};
+
+  ids.forEach((id) => {
+    targetChatIds.forEach((targetChatId) => {
+      const message = selectChatMessage(global, targetChatId, id);
+      if (!message) return;
+
+      (messagesByChatId[targetChatId] ||= []).push(message);
+    });
+  });
+
+  if (!Object.keys(messagesByChatId).length) {
+    return global;
+  }
+
+  const deletedByChatId = { ...global.messages.deletedByChatId };
+  const deletedAt = getServerTime();
+
+  Object.entries(messagesByChatId).forEach(([targetChatId, messages]) => {
+    const existingRecords = deletedByChatId[targetChatId] || [];
+    const existingIds = new Set(existingRecords.map(({ message }) => message.id));
+    const newRecords = messages
+      .filter((message) => !existingIds.has(message.id))
+      .map((message) => ({ message, deletedAt }));
+
+    if (newRecords.length) {
+      deletedByChatId[targetChatId] = [...existingRecords, ...newRecords].slice(-MAX_ARCHIVED_MESSAGES_PER_CHAT);
+    }
+  });
+
+  const allRecords = Object.entries(deletedByChatId)
+    .flatMap(([targetChatId, records]) => records.map((record) => ({ ...record, chatId: targetChatId })));
+
+  if (allRecords.length > MAX_ARCHIVED_MESSAGES_TOTAL) {
+    const retainedRecords = allRecords
+      .sort((a, b) => a.deletedAt - b.deletedAt)
+      .slice(-MAX_ARCHIVED_MESSAGES_TOTAL);
+    const retainedByChatId: typeof deletedByChatId = {};
+
+    retainedRecords.forEach(({ chatId: targetChatId, ...record }) => {
+      (retainedByChatId[targetChatId] ||= []).push(record);
+    });
+
+    Object.keys(deletedByChatId).forEach((targetChatId) => {
+      if (!retainedByChatId[targetChatId]) delete deletedByChatId[targetChatId];
+    });
+
+    Object.assign(deletedByChatId, retainedByChatId);
+  }
+
+  return {
+    ...global,
+    messages: {
+      ...global.messages,
+      deletedByChatId,
+    },
+  };
 }
 
 export function deleteMessages<T extends GlobalState>(

@@ -311,6 +311,7 @@ export type GlobalState = {
     sponsoredByChatId: Record<string, ApiSponsoredMessage>;
     pollById: Record<string, ApiMessagePoll>;
     webPageById: Record<string, ApiWebPage>;
+    deletedByChatId: Record<string, Array<{ message: ApiMessage; deletedAt: number }>>;
   };
 
   stories: {

@@ -263,6 +263,23 @@ addActionHandler('loadViewportMessages', (global, actions, payload): ActionRetur
     return;
   }
 
+  // Rehydrate archived messages before checking whether the cached viewport is complete.
+  // Otherwise a full local slice can skip the server fetch that normally merges the archive.
+  const archivedMessages = (global.messages.deletedByChatId[chatId] || [])
+    .map(({ message }) => message)
+    .filter((message) => selectThreadIdFromMessage(global, message) === threadId)
+    .map((message) => ({
+      ...message,
+      isDeleted: true,
+      isDeleting: undefined,
+    }));
+
+  if (archivedMessages.length) {
+    const archivedById = buildCollectionByKey(archivedMessages, 'id');
+    global = addChatMessagesById(global, chatId, archivedById);
+    global = updateListedIds(global, chatId, threadId, archivedMessages.map(({ id }) => id));
+  }
+
   const viewportIds = selectViewportIds(global, chatId, threadId, tabId);
   const listedIds = selectListedIds(global, chatId, threadId);
 
@@ -1641,12 +1658,15 @@ addActionHandler('stopTypingDraft', async (global, actions, payload): Promise<vo
   if (!peer || draftId !== randomId) return;
 
   actions.apiUpdate({ '@type': 'updateChatTypingDraftStopped', chatId, threadId, id: randomId });
-  await callApi('sendMessageAction', { peer, threadId, action: { type: 'stopDraft', randomId } });
+  if (!global.settings.byKey.isGhostModeEnabled) {
+    await callApi('sendMessageAction', { peer, threadId, action: { type: 'stopDraft', randomId } });
+  }
 });
 
 addActionHandler('sendMessageAction', async (global, actions, payload): Promise<void> => {
   const { action, chatId, threadId } = payload;
   if (global.connectionState !== 'connectionStateReady') return;
+  if (global.settings.byKey.isGhostModeEnabled) return;
   if (selectIsChatWithSelf(global, chatId)) return;
 
   const chat = selectChat(global, chatId)!;
@@ -1686,11 +1706,15 @@ addActionHandler('markMessageListRead', (global, actions, payload): ActionReturn
     return undefined;
   }
 
-  runDebouncedForMarkRead(() => {
-    void callApi('markMessageListRead', {
-      chat, threadId, maxId,
+  if (!global.settings.byKey.isGhostModeEnabled) {
+    runDebouncedForMarkRead(() => {
+      // Re-check at execution time in case Ghost Mode was enabled while debounced.
+      if (getGlobal().settings.byKey.isGhostModeEnabled) return;
+      void callApi('markMessageListRead', {
+        chat, threadId, maxId,
+      });
     });
-  });
+  }
 
   if (chatId === SERVICE_NOTIFICATIONS_USER_ID) {
     global = {
@@ -1726,6 +1750,9 @@ addActionHandler('markMessageListRead', (global, actions, payload): ActionReturn
 const pendingMediaReadIdsByChat = new Map<string, Set<number>>();
 
 addActionHandler('markMessagesRead', async (global, actions, payload): Promise<void> => {
+  // Do not notify Telegram that media in this chat was opened while Ghost Mode is active.
+  if (global.settings.byKey.isGhostModeEnabled) return;
+
   const { chatId, messageIds } = payload;
   const chat = selectChat(global, chatId);
   if (!chat) {
@@ -2335,7 +2362,19 @@ async function loadViewportMessages<T extends GlobalState>(
   const localMessages = chatId === SERVICE_NOTIFICATIONS_USER_ID
     ? global.serviceNotifications.filter(({ isDeleted }) => !isDeleted).map(({ message }) => message)
     : typingDraftMessages;
-  const allMessages = ([] as ApiMessage[]).concat(messages, localMessages);
+
+  // Deleted messages are absent from Telegram's server history. Re-add the
+  // locally archived copies to the same thread so they survive reloads.
+  const archivedMessages = (global.messages.deletedByChatId[chatId] || [])
+    .map(({ message }) => message)
+    .filter((message) => selectThreadIdFromMessage(global, message) === threadId)
+    .map((message) => ({
+      ...message,
+      isDeleted: true,
+      isDeleting: undefined,
+    }));
+
+  const allMessages = ([] as ApiMessage[]).concat(messages, archivedMessages, localMessages);
   const byId = buildCollectionByKey(allMessages, 'id');
   const ids = Object.keys(byId).map(Number);
 

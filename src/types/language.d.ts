@@ -3512,6 +3512,14 @@ export interface LangPair {
   'SettingsKeywordsLastSeen': undefined;
   'SettingsKeywordsLogOut': undefined;
   'SettingsSearchEmpty': undefined;
+  'GhostMode': undefined;
+  'GhostModeAbout': undefined;
+  'SaveDeletedMessages': undefined;
+  'SaveDeletedMessagesAbout': undefined;
+  'DeletedMessagesArchive': undefined;
+  'DeletedMessageAttachment': undefined;
+  'DeletedMessagesEmpty': undefined;
+  'ClearDeletedMessages': undefined;
 }
 
 export interface LangPairWithVariables<V = LangVariable> {

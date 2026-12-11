@@ -73,6 +73,7 @@ import {
 import { getIsMobile } from '../hooks/useAppLayout';
 
 const UPDATE_THROTTLE = 5000;
+const DELETED_MESSAGES_ARCHIVE_CACHE_KEY = `${getGlobalStateCacheKey(ACCOUNT_SLOT)}_deleted_messages`;
 // The cached history is only a head start; the first page from the server replaces it
 const WALLET_TRANSACTIONS_CACHE_LIMIT = 20;
 const APP_CONFIG_NANOTON_KEYS = [
@@ -137,7 +138,10 @@ async function readCachedState<T>(key: string): Promise<T | undefined> {
 }
 
 export function removeGlobalFromCache() {
-  return MAIN_IDB_STORE.del(GLOBAL_STATE_CACHE_KEY);
+  return Promise.all([
+    MAIN_IDB_STORE.del(GLOBAL_STATE_CACHE_KEY),
+    MAIN_IDB_STORE.del(DELETED_MESSAGES_ARCHIVE_CACHE_KEY),
+  ]);
 }
 
 export async function removeAllGlobalCaches() {
@@ -193,6 +197,24 @@ export async function loadCache(initialState: GlobalState): Promise<GlobalState 
   const cache = await readCache(initialState);
 
   if (cache.passcode.hasPasscode || hasStoredSession()) {
+    // The deleted-message archive has its own IndexedDB record so ordinary
+    // global-cache snapshots cannot overwrite or omit it.
+    if (!cache.passcode.hasPasscode) {
+      try {
+        const deletedArchive = await MAIN_IDB_STORE.get<GlobalState['messages']['deletedByChatId']>(
+          DELETED_MESSAGES_ARCHIVE_CACHE_KEY,
+        );
+        if (deletedArchive) {
+          cache.messages.deletedByChatId = mergeDeletedMessageArchives(
+            cache.messages.deletedByChatId,
+            deletedArchive,
+          );
+        }
+      } catch (error) {
+        // eslint-disable-next-line no-console
+        console.error('Failed to load deleted-message archive', error);
+      }
+    }
     // Start resolving the wallpaper early without delaying the initial render
     void prefetchCurrentWallpaperUrl(cache);
 
@@ -378,6 +400,7 @@ function unsafeMigrateCache(cached: GlobalState, initialState: GlobalState) {
     messageStore.ephemeralById ||= {};
     messageStore.anchoredById = {};
   });
+  cached.messages.deletedByChatId ||= initialState.messages.deletedByChatId;
 
   Object.values(cached.messages.webPageById).forEach((webPage) => {
     if (webPage.webpageType === 'full' && webPage.cachedPage && !webPage.cachedPageAudioById) {
@@ -578,6 +601,81 @@ export function forceUpdateCache() {
 
   cacheGlobal(global);
   cacheSharedState(reduceSharedState(global.sharedState));
+}
+
+export function persistGlobalCacheImmediately(global: GlobalState = getGlobal()) {
+  // Explicit deletion-archive writes must not be dropped during a temporary
+  // suspension of routine cache updates. This is the durable write path.
+  if (GLOBAL_STATE_CACHE_DISABLED) {
+    return;
+  }
+
+  const passcodeState = localStorage.getItem(IS_SCREEN_LOCKED_CACHE_KEY);
+  if (passcodeState === 'enabling' || passcodeState === 'disabling') return;
+
+  const hasPasscode = passcodeState === 'true' || passcodeState === 'false';
+  if (!hasPasscode && global.passcode.hasPasscode) return;
+
+  if (!hasPasscode) {
+    // Store only sanitized message data in a dedicated IndexedDB key.
+    // Never write this separate archive in plaintext when a passcode is active.
+    void persistDeletedMessagesArchive(global).catch((error) => {
+      // eslint-disable-next-line no-console
+      console.error('Failed to persist dedicated deleted-message archive', error);
+    });
+  }
+
+  const handleError = (error: unknown) => {
+    // eslint-disable-next-line no-console
+    console.error('Failed to persist deleted-message archive', error);
+  };
+
+  if (hasPasscode) {
+    const passcodeGlobal = global.passcode.hasPasscode ? global : updatePasscodeSettings(global, {
+      hasPasscode: true,
+    });
+    void Promise.all([
+      cacheGlobal(clearGlobalForLockScreen(passcodeGlobal, false)),
+      cacheSharedState(reduceSharedState(global.sharedState)),
+    ]).catch(handleError);
+
+    // Keep archived message content inside the encrypted vault when a passcode is enabled.
+    if (getDek() && !global.passcode.isScreenLocked) {
+      void writeGlobalsVaultForSlot(ACCOUNT_SLOT, serializeGlobal(global)).catch(handleError);
+    }
+    return;
+  }
+
+  // Bypass the normal five-second cache throttle for deletion events.
+  void Promise.all([
+    cacheGlobal(global),
+    cacheSharedState(reduceSharedState(global.sharedState)),
+  ]).catch(handleError);
+}
+
+function mergeDeletedMessageArchives(
+  current: GlobalState['messages']['deletedByChatId'],
+  stored: GlobalState['messages']['deletedByChatId'],
+): GlobalState['messages']['deletedByChatId'] {
+  const merged = { ...current };
+
+  Object.entries(stored).forEach(([chatId, records]) => {
+    const recordsById = new Map<number, (typeof records)[number]>();
+    (merged[chatId] || []).forEach((record) => recordsById.set(record.message.id, record));
+    records.forEach((record) => recordsById.set(record.message.id, record));
+    merged[chatId] = Array.from(recordsById.values())
+      .sort((a, b) => a.deletedAt - b.deletedAt)
+      .slice(-100);
+  });
+
+  return merged;
+}
+
+function persistDeletedMessagesArchive(global: GlobalState) {
+  return MAIN_IDB_STORE.set(
+    DELETED_MESSAGES_ARCHIVE_CACHE_KEY,
+    reduceMessages(global).deletedByChatId,
+  );
 }
 
 function reduceGlobal<T extends GlobalState>(global: T) {
@@ -993,6 +1091,13 @@ function reduceMessages<T extends GlobalState>(global: T): GlobalState['messages
     webPageById: pickTruthy(global.messages.webPageById, webPageIdsToSave),
     sponsoredByChatId: {},
     playbackByChatId: {},
+    deletedByChatId: Object.entries(global.messages.deletedByChatId).reduce((acc, [chatId, records]) => {
+      acc[chatId] = records.map(({ message, deletedAt }) => ({
+        message: omitLocalPaidReactions(omitLocalMedia(message)),
+        deletedAt,
+      }));
+      return acc;
+    }, {} as GlobalState['messages']['deletedByChatId']),
   };
 }
 
