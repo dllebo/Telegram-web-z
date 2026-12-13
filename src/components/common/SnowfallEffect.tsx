@@ -34,16 +34,32 @@ const SnowfallEffect = ({ intensity, count, speed, size, randomSize, isPreview }
     function makeParticle(initial = false): Particle {
       const scale = randomSize ? 0.55 + Math.random() * 1.1 : 1;
       const particleSize = baseSize * scale;
-      return { x:Math.random()*width, y:initial?Math.random()*height:-particleSize*2,
-        vx:(Math.random()-.5)*12, vy:(18+Math.random()*22)*speedFactor, scale:particleSize,
-        alpha:.36+Math.random()*.42, age:initial?Math.random()*1800:0, life:3600+Math.random()*1900,
-        rotation:Math.random()*Math.PI*2, rotationSpeed:(Math.random()-.5)*.7, phase:Math.random()*Math.PI*2,
-        isDot:Math.random()<.24 };
+      const x = Math.random() * width;
+      const y = initial ? Math.random() * height : -particleSize * 2;
+      const vy = (34 + Math.random() * 44) * speedFactor;
+      // Each flake gets its own lifetime, based on the distance to the bottom.
+      // Short-lived flakes fade out early; longer-lived ones can cross the whole chat.
+      const remainingDistance = Math.max(0, height - y + particleSize * 7);
+      const fullFallTime = (remainingDistance / Math.max(1, vy)) * 1000;
+      const life = Math.max(1400, fullFallTime * (0.22 + Math.random() * 1.25));
+      return {
+        x, y,
+        vx: (Math.random() - 0.5) * 12,
+        vy,
+        scale: particleSize,
+        alpha: 0.36 + Math.random() * 0.42,
+        age: initial ? Math.random() * Math.min(900, life * 0.08) : 0,
+        life,
+        rotation: Math.random() * Math.PI * 2,
+        rotationSpeed: (Math.random() - 0.5) * 0.7,
+        phase: Math.random() * Math.PI * 2,
+        isDot: Math.random() < 0.14,
+      };
     }
     function drawFlake(p: Particle, opacity: number) {
       context.save(); context.translate(p.x,p.y); context.rotate(p.rotation); context.globalAlpha=opacity;
       context.strokeStyle='rgba(255,255,255,.96)'; context.lineWidth=Math.max(.65,p.scale*.12); context.lineCap='round';
-      const radius=Math.max(1.6,p.scale*2.8);
+      const radius=Math.max(2.2,p.scale*3.2);
       for(let arm=0;arm<6;arm++){
         const angle=Math.PI*2*arm/6; context.beginPath(); context.moveTo(0,0);
         context.lineTo(Math.cos(angle)*radius,Math.sin(angle)*radius); context.stroke();
