@@ -37,6 +37,7 @@ import SettingsHeader from './SettingsHeader';
 import SettingsLanguage from './SettingsLanguage';
 import SettingsMain from './SettingsMain';
 import SettingsNotifications from './SettingsNotifications';
+import SettingsN from './SettingsN';
 import SettingsPasskeys from './SettingsPasskeys';
 import SettingsPerformance from './SettingsPerformance';
 import SettingsPlugins from './SettingsPlugins';
@@ -555,6 +556,13 @@ const Settings = ({
       case SettingsScreens.Plugins:
         return (
           <SettingsPlugins
+            isActive={isScreenActive}
+            onReset={handleReset}
+          />
+        );
+      case SettingsScreens.NSettings:
+        return (
+          <SettingsN
             isActive={isScreenActive}
             onReset={handleReset}
           />

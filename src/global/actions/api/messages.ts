@@ -1658,7 +1658,7 @@ addActionHandler('stopTypingDraft', async (global, actions, payload): Promise<vo
   if (!peer || draftId !== randomId) return;
 
   actions.apiUpdate({ '@type': 'updateChatTypingDraftStopped', chatId, threadId, id: randomId });
-  if (!global.settings.byKey.isGhostModeEnabled) {
+  if (!(global.settings.byKey.isGhostModeEnabled && global.settings.byKey.shouldHideTypingStatus !== false)) {
     await callApi('sendMessageAction', { peer, threadId, action: { type: 'stopDraft', randomId } });
   }
 });
@@ -1666,7 +1666,7 @@ addActionHandler('stopTypingDraft', async (global, actions, payload): Promise<vo
 addActionHandler('sendMessageAction', async (global, actions, payload): Promise<void> => {
   const { action, chatId, threadId } = payload;
   if (global.connectionState !== 'connectionStateReady') return;
-  if (global.settings.byKey.isGhostModeEnabled) return;
+  if (global.settings.byKey.isGhostModeEnabled && global.settings.byKey.shouldHideTypingStatus !== false) return;
   if (selectIsChatWithSelf(global, chatId)) return;
 
   const chat = selectChat(global, chatId)!;
@@ -1706,10 +1706,13 @@ addActionHandler('markMessageListRead', (global, actions, payload): ActionReturn
     return undefined;
   }
 
-  if (!global.settings.byKey.isGhostModeEnabled) {
+  const shouldHideReadReceipts = global.settings.byKey.isGhostModeEnabled
+    && global.settings.byKey.shouldHideReadReceipts !== false;
+  if (!shouldHideReadReceipts) {
     runDebouncedForMarkRead(() => {
-      // Re-check at execution time in case Ghost Mode was enabled while debounced.
-      if (getGlobal().settings.byKey.isGhostModeEnabled) return;
+      // Re-check at execution time in case Ghost Mode settings changed while debounced.
+      const currentSettings = getGlobal().settings.byKey;
+      if (currentSettings.isGhostModeEnabled && currentSettings.shouldHideReadReceipts !== false) return;
       void callApi('markMessageListRead', {
         chat, threadId, maxId,
       });
@@ -1750,8 +1753,8 @@ addActionHandler('markMessageListRead', (global, actions, payload): ActionReturn
 const pendingMediaReadIdsByChat = new Map<string, Set<number>>();
 
 addActionHandler('markMessagesRead', async (global, actions, payload): Promise<void> => {
-  // Do not notify Telegram that media in this chat was opened while Ghost Mode is active.
-  if (global.settings.byKey.isGhostModeEnabled) return;
+  // Keep media views private only when that part of Ghost Mode is enabled.
+  if (global.settings.byKey.isGhostModeEnabled && global.settings.byKey.shouldHideMediaViews !== false) return;
 
   const { chatId, messageIds } = payload;
   const chat = selectChat(global, chatId);

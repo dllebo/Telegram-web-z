@@ -38,4 +38,11 @@ export interface SharedSettings {
   shouldWarnAboutFiles?: boolean;
   shouldSkipBrowserCloseConfirmation: boolean;
   shouldKeepLockScreenBackground: boolean;
+  arePluginsEnabled?: boolean;
+  shouldForceSnowfall?: boolean;
+  snowfallIntensity?: number;
+  snowfallCount?: number;
+  snowfallSpeed?: number;
+  snowfallSize?: number;
+  isSnowfallRandomSize?: boolean;
 }

@@ -104,6 +104,8 @@ const SettingsHeader = ({
         return <h3>{lang('SettingsExperimental')}</h3>;
       case SettingsScreens.Plugins:
         return <h3>{lang('SettingsPlugins')}</h3>;
+      case SettingsScreens.NSettings:
+        return <h3>{lang('NSettings')}</h3>;
 
       case SettingsScreens.GeneralChatBackground:
         return <h3>{lang('ChatBackground')}</h3>;

@@ -194,6 +194,10 @@ export interface AccountSettings {
   disallowedGifts?: ApiDisallowedGiftsSettings;
   shouldHideReadMarks?: boolean;
   isGhostModeEnabled?: boolean;
+  shouldHideTypingStatus?: boolean;
+  shouldHideOnlineStatus?: boolean;
+  shouldHideReadReceipts?: boolean;
+  shouldHideMediaViews?: boolean;
   shouldSaveDeletedMessages?: boolean;
   canTranslate: boolean;
   canTranslateChats: boolean;
@@ -326,6 +330,7 @@ export enum SettingsScreens {
   FoldersShare,
   Passkeys,
   Plugins,
+  NSettings,
 }
 
 export type StickerSetOrReactionsSetOrRecent = Pick<ApiStickerSet, (

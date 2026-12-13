@@ -207,14 +207,14 @@ const SettingsMain = ({
           </ListItem>
 
           <ListItem
-            icon="web-filled"
+            icon="appearance-filled"
             iconBg="purple"
             multiline
             narrow
-            onClick={() => openSettingsScreen({ screen: SettingsScreens.Plugins })}
+            onClick={() => openSettingsScreen({ screen: SettingsScreens.NSettings })}
           >
-            <span className="title">{lang('SettingsPlugins')}</span>
-            <span className="subtitle">{lang('SettingsPluginsDesc')}</span>
+            <span className="title">{lang('NSettings')}</span>
+            <span className="subtitle">{lang('NSettingsDesc')}</span>
           </ListItem>
 
           <ListItem
