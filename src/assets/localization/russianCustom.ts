@@ -61,6 +61,9 @@ const russianCustomStrings: Partial<Record<LangKey, string>> = {
   PluginPermAccountSettings: 'Изменение настроек аккаунта',
   PluginPermAccountSettingsDesc: 'Изменять поддерживаемые параметры. Пароли, коды входа и данные сеансов плагинам не раскрываются.',
   PluginPermissionDenied: 'Для этого действия плагину нужно разрешение «Изменение внешнего вида и расположения». Сначала выдайте его в настройках плагина.',
+  PluginActionNeedsTap: 'Команда не выполнена. Нажмите кнопку непосредственно внутри открытого плагина и попробуйте ещё раз.',
+  PluginActionRejected: 'Приложение не распознало эту команду плагина.',
+  PluginThemeCommandSent: 'Запрос на смену темы передан приложению. Если тема не изменилась, проверьте разрешение плагина.',
 };
 
 export default russianCustomStrings;
