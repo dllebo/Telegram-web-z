@@ -97,7 +97,7 @@ const Document = ({
 
   const { fileName, size, mimeType } = document;
   const extension = getDocumentExtension(document) || '';
-  const isPluginPackage = /\\.tgplugin(?:\\.json)?$/i.test(fileName);
+  const isPluginPackage = /\.tgplugin(?:\.json)?$/i.test(fileName);
 
   const isIntersecting = useIsIntersecting(ref, observeIntersection);
   const [wasIntersected, markIntersected] = useFlag();
