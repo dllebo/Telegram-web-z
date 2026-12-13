@@ -67,7 +67,7 @@ function PluginRuntime({ plugin }: { plugin: PluginPackage }) {
 
         // Script tags are parsed by the existing QuickJS widget sandbox, never by
         // the page's JavaScript engine. Escape closing tags before HTML parsing.
-        const safeSource = plugin.source.replace(/<\\/script/gi, '<\\\\/script');
+        const safeSource = plugin.source.replace(/<\/script/gi, '<\\/script');
         const html = `<div id="plugin-root"></div><script>${safeSource}</script>`;
         let host: WidgetHost;
         forceMutation(() => {
