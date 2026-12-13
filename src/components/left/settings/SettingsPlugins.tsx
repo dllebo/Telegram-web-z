@@ -1,0 +1,246 @@
+import { memo, useEffect, useState } from '../../../lib/teact/teact';
+
+import type { PluginPackage } from '../../../util/plugins';
+import type { InstalledPlugin } from '../../../util/plugins';
+
+import {
+  buildPluginSandboxDocument, getInstalledPlugins, parsePluginPackage, removePlugin, setPluginEnabled,
+} from '../../../util/plugins';
+
+import useHistoryBack from '../../../hooks/useHistoryBack';
+import useLang from '../../../hooks/useLang';
+
+import Island, { IslandDescription, IslandTitle } from '../../gili/layout/Island';
+import Button from '../../ui/Button';
+import Checkbox from '../../ui/Checkbox';
+import PluginInstallDialog from '../../common/plugins/PluginInstallDialog';
+
+import styles from './SettingsPlugins.module.scss';
+
+type OwnProps = {
+  isActive?: boolean;
+  onReset: () => void;
+};
+
+type CatalogEntry = {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  author?: string;
+  icon?: string;
+  packageUrl: string;
+};
+
+function getCatalogUrl() {
+  return new URL('plugin-catalog.json', window.location.href.split('#')[0]);
+}
+
+function renderPluginIcon(icon?: string) {
+  return icon?.startsWith('data:image/') ? (
+    <img src={icon} alt="" className={styles.icon} />
+  ) : (
+    <span className={styles.iconFallback}>{icon || '🧩'}</span>
+  );
+}
+
+const SettingsPlugins = ({ isActive, onReset }: OwnProps) => {
+  const lang = useLang();
+  const [installed, setInstalled] = useState<InstalledPlugin[]>([]);
+  const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
+  const [isCatalogLoading, setIsCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState<string>();
+  const [loadingPluginId, setLoadingPluginId] = useState<string>();
+  const [pendingPlugin, setPendingPlugin] = useState<PluginPackage>();
+  const [activePluginId, setActivePluginId] = useState<string>();
+
+  const refreshInstalled = () => setInstalled(getInstalledPlugins());
+
+  useEffect(() => {
+    refreshInstalled();
+  }, []);
+
+  useEffect(() => {
+    let isCancelled = false;
+
+    async function loadCatalog() {
+      setIsCatalogLoading(true);
+      setCatalogError(undefined);
+      try {
+        const response = await fetch(getCatalogUrl().toString(), { cache: 'no-store' });
+        if (!response.ok) throw new Error('Catalog request failed');
+        const result = await response.json();
+        if (!Array.isArray(result.plugins)) throw new Error('Invalid catalog');
+
+        const entries = result.plugins.filter((item: any) => (
+          typeof item?.id === 'string'
+          && typeof item?.name === 'string'
+          && typeof item?.version === 'string'
+          && typeof item?.description === 'string'
+          && typeof item?.packageUrl === 'string'
+        )) as CatalogEntry[];
+
+        if (!isCancelled) setCatalog(entries);
+      } catch {
+        if (!isCancelled) setCatalogError(lang('PluginCatalogLoadFailed'));
+      } finally {
+        if (!isCancelled) setIsCatalogLoading(false);
+      }
+    }
+
+    void loadCatalog();
+    return () => {
+      isCancelled = true;
+    };
+  }, [lang]);
+
+  useHistoryBack({ isActive, onBack: onReset });
+
+  const handleCatalogInstall = async (entry: CatalogEntry) => {
+    if (loadingPluginId) return;
+
+    setLoadingPluginId(entry.id);
+    setCatalogError(undefined);
+    try {
+      const url = new URL(entry.packageUrl, getCatalogUrl());
+      if (url.origin !== window.location.origin) {
+        throw new Error('Catalog packages must be hosted on the app origin.');
+      }
+
+      const response = await fetch(url.toString());
+      if (!response.ok) throw new Error('Plugin package request failed');
+      const plugin = parsePluginPackage(await response.text());
+      if (plugin.manifest.id !== entry.id) {
+        throw new Error('Catalog entry does not match the plugin manifest.');
+      }
+      setPendingPlugin(plugin);
+    } catch (error) {
+      setCatalogError(error instanceof Error ? error.message : lang('PluginCatalogLoadFailed'));
+    } finally {
+      setLoadingPluginId(undefined);
+    }
+  };
+
+  const handleTogglePlugin = (pluginId: string, enabled: boolean) => {
+    setPluginEnabled(pluginId, enabled);
+    refreshInstalled();
+    if (!enabled && activePluginId === pluginId) setActivePluginId(undefined);
+  };
+
+  const handleRemovePlugin = (pluginId: string) => {
+    removePlugin(pluginId);
+    refreshInstalled();
+    if (activePluginId === pluginId) setActivePluginId(undefined);
+  };
+
+  const activePlugin = installed.find((item) => item.package.manifest.id === activePluginId);
+  const installedIds = new Set(installed.map((item) => item.package.manifest.id));
+  const availableCatalog = catalog.filter((entry) => !installedIds.has(entry.id));
+
+  return (
+    <div className="settings-content custom-scroll">
+      <IslandTitle>{lang('PluginsInstalled')}</IslandTitle>
+      <Island>
+        {installed.length ? installed.map(({ package: plugin, enabled }) => (
+          <div className={styles.pluginRow} key={plugin.manifest.id}>
+            <div className={styles.pluginIdentity}>
+              {renderPluginIcon(plugin.manifest.icon)}
+              <div className={styles.pluginDetails}>
+                <strong>{plugin.manifest.name}</strong>
+                <span>{plugin.manifest.version}{plugin.manifest.author ? ` · ${plugin.manifest.author}` : ''}</span>
+                <p>{plugin.manifest.description}</p>
+              </div>
+            </div>
+            <div className={styles.pluginControls}>
+              <Checkbox
+                label={lang('PluginEnabled')}
+                checked={enabled}
+                onCheck={(value) => handleTogglePlugin(plugin.manifest.id, value)}
+              />
+              {enabled && (
+                <Button
+                  size="smaller"
+                  color="primary"
+                  isText
+                  onClick={() => setActivePluginId(plugin.manifest.id)}
+                >
+                  {lang('PluginOpen')}
+                </Button>
+              )}
+              <Button
+                size="smaller"
+                color="danger"
+                isText
+                onClick={() => handleRemovePlugin(plugin.manifest.id)}
+              >
+                {lang('PluginRemove')}
+              </Button>
+            </div>
+          </div>
+        )) : (
+          <IslandDescription>{lang('PluginsEmpty')}</IslandDescription>
+        )}
+      </Island>
+
+      {activePlugin && activePlugin.enabled && (
+        <>
+          <IslandTitle>{activePlugin.package.manifest.name}</IslandTitle>
+          <Island>
+            <div className={styles.pluginFrameWrap}>
+              <iframe
+                title={activePlugin.package.manifest.name}
+                className={styles.pluginFrame}
+                sandbox="allow-scripts"
+                referrerPolicy="no-referrer"
+                srcDoc={buildPluginSandboxDocument(activePlugin.package.source)}
+              />
+            </div>
+            <Button isText color="secondary" onClick={() => setActivePluginId(undefined)}>
+              {lang('PluginClose')}
+            </Button>
+          </Island>
+        </>
+      )}
+
+      <IslandTitle>{lang('PluginsCatalog')}</IslandTitle>
+      <IslandDescription>{lang('SettingsPluginsDesc')}</IslandDescription>
+      <Island>
+        {isCatalogLoading && <IslandDescription>{lang('PluginCatalogLoading')}</IslandDescription>}
+        {!isCatalogLoading && !availableCatalog.length && (
+          <IslandDescription>{lang('PluginCatalogEmpty')}</IslandDescription>
+        )}
+        {availableCatalog.map((entry) => (
+          <div className={styles.catalogRow} key={entry.id}>
+            <div className={styles.pluginIdentity}>
+              {renderPluginIcon(entry.icon)}
+              <div className={styles.pluginDetails}>
+                <strong>{entry.name}</strong>
+                <span>{entry.version}{entry.author ? ` · ${entry.author}` : ''}</span>
+                <p>{entry.description}</p>
+              </div>
+            </div>
+            <Button
+              size="smaller"
+              color="primary"
+              isText
+              isLoading={loadingPluginId === entry.id}
+              disabled={Boolean(loadingPluginId)}
+              onClick={() => handleCatalogInstall(entry)}
+            >
+              {lang('PluginInstall')}
+            </Button>
+          </div>
+        ))}
+        {catalogError && <p className={styles.error}>{catalogError}</p>}
+      </Island>
+
+      <PluginInstallDialog
+        plugin={pendingPlugin}
+        onClose={() => setPendingPlugin(undefined)}
+        onInstalled={refreshInstalled}
+      />
+    </div>
+  );
+};
+
+export default memo(SettingsPlugins);
