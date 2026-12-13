@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "plugins": [
+    {
+      "id": "sample.hello",
+      "name": "Sandbox example",
+      "version": "1.0.0",
+      "description": "A small demo that shows how a plugin panel is isolated from Telegram Web Z.",
+      "author": "Telegram Web Z",
+      "icon": "🧩",
+      "packageUrl": "plugins/sample.tgplugin"
+    }
+  ]
+}
