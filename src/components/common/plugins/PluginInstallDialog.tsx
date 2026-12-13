@@ -68,6 +68,7 @@ const PluginInstallDialog = ({ plugin, onClose, onInstalled }: OwnProps) => {
             </div>
           </div>
           <p>{plugin.manifest.description}</p>
+          <p className="text-muted">{lang('PluginSafetyNote')}</p>
           <Checkbox
             label={lang('PluginEnableAfterInstall')}
             checked={enableImmediately}
