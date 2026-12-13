@@ -479,6 +479,7 @@ export interface SandboxConfig {
     pluginPermissions?: {
         uiRead?: boolean;
         uiModify?: boolean;
+        uiNavigate?: boolean;
     };
     /**
      * `strict` (default): privileged bridge calls need a user gesture, text values are capped at
