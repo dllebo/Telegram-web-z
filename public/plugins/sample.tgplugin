@@ -3,14 +3,14 @@
   "apiVersion": 1,
   "manifest": {
     "id": "sample.hello",
-    "name": "Sandbox example",
-    "version": "1.0.0",
-    "description": "A sandbox demo with an optional, permission-gated theme control.",
+    "name": "Демо: смена темы",
+    "version": "1.1.0",
+    "description": "Проверяет работу плагина и команду смены темы. Для её выполнения нужно выдать разрешение на изменение внешнего вида.",
     "author": "Telegram Web Z",
     "icon": "🧩",
     "permissions": [
       "ui.modify"
     ]
   },
-  "source": "const card = document.createElement('main');\ncard.innerHTML = '<h2>Plugin is running</h2><p>This panel runs in the isolated sandbox. It cannot access chats, account credentials, or network requests.</p><div style=\"display:flex;gap:8px;flex-wrap:wrap\"><button id=\"theme-dark\">Dark theme</button><button id=\"theme-light\">Light theme</button></div><p id=\"status\" aria-live=\"polite\">Ready</p>';\ncard.style.cssText = 'max-width: 560px; margin: 0 auto; padding: 18px; border-radius: 16px; background: #20232b; color: #f5f6fa;';\ndocument.body.appendChild(card);\ndocument.getElementById('theme-dark').addEventListener('click', () => { TelegramWebZ.setTheme('dark'); document.getElementById('status').textContent = 'Requested dark theme.'; });\ndocument.getElementById('theme-light').addEventListener('click', () => { TelegramWebZ.setTheme('light'); document.getElementById('status').textContent = 'Requested light theme.'; });"
+  "source": "const card = document.createElement('main');\ncard.innerHTML = '<h2>Проверка плагина</h2><p>Этот пример работает в изолированной среде и не получает прямого доступа к чатам, данным аккаунта или сетевым запросам.</p><div style=\"display:flex;gap:8px;flex-wrap:wrap\"><button id=\"theme-dark\">Тёмная тема</button><button id=\"theme-light\">Светлая тема</button></div><p id=\"status\" aria-live=\"polite\">Для смены темы требуется разрешение «Изменение внешнего вида».</p>';\ncard.style.cssText = 'max-width: 560px; margin: 0 auto; padding: 18px; border-radius: 16px; background: #20232b; color: #f5f6fa;';\ndocument.body.appendChild(card);\nconst status = document.getElementById('status');\ndocument.getElementById('theme-dark').addEventListener('click', () => { TelegramWebZ.setTheme('dark'); status.textContent = 'Запрос на тёмную тему отправлен. Если тема не изменилась, проверьте разрешение и сообщение под панелью.'; });\ndocument.getElementById('theme-light').addEventListener('click', () => { TelegramWebZ.setTheme('light'); status.textContent = 'Запрос на светлую тему отправлен. Если тема не изменилась, проверьте разрешение и сообщение под панелью.'; });"
 }
