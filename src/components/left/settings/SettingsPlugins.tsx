@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState } from '../../../lib/teact/teact';
 
 import type { PluginPackage, PluginPermission } from '../../../util/plugins';
 import type { InstalledPlugin } from '../../../util/plugins';
+import { SettingsScreens } from '../../../types';
 import type { ThemeKey } from '../../../types';
 
 import {
@@ -10,7 +11,7 @@ import {
 
 import { getActions, getGlobal, withGlobal } from '../../../global';
 import { forceMutation } from '../../../lib/fasterdom/fasterdom';
-import type { WidgetHost } from '../../../lib/widget-sandbox';
+import type { PluginSettingsScreen, WidgetHost } from '../../../lib/widget-sandbox';
 import { selectSharedSettings } from '../../../global/selectors/sharedState';
 import loadWidgetSandbox from '../../../util/loadWidgetSandbox';
 
@@ -40,6 +41,16 @@ type CatalogEntry = {
   packageUrl: string;
 };
 
+const PLUGIN_SETTINGS_SCREEN_MAP: Record<PluginSettingsScreen, SettingsScreens> = {
+  general: SettingsScreens.General,
+  privacy: SettingsScreens.Privacy,
+  notifications: SettingsScreens.Notifications,
+  storage: SettingsScreens.DataStorage,
+  language: SettingsScreens.Language,
+  plugins: SettingsScreens.Plugins,
+  performance: SettingsScreens.Performance,
+};
+
 function getCatalogUrl() {
   return new URL('plugin-catalog.json', window.location.href.split('#')[0]);
 }
@@ -55,7 +66,7 @@ function renderPluginIcon(icon?: string) {
 function PluginRuntime({
   plugin, grantedPermissions, theme,
 }: { plugin: PluginPackage; grantedPermissions: PluginPermission[]; theme: ThemeKey }) {
-  const { setSharedSettingOption } = getActions();
+  const { setSharedSettingOption, openSettingsScreen } = getActions();
   const lang = useLang();
   const mountRef = useRef<HTMLDivElement>();
   const hostRef = useRef<WidgetHost>();
@@ -65,6 +76,7 @@ function PluginRuntime({
 
   const canReadUi = grantedPermissions.includes('ui.read');
   const canModifyUi = grantedPermissions.includes('ui.modify');
+  const canNavigateUi = grantedPermissions.includes('ui.navigate');
 
   useEffect(() => {
     let isCancelled = false;
@@ -86,7 +98,7 @@ function PluginRuntime({
         forceMutation(() => {
           host = new Runtime(mount, html, {
             theme: selectSharedSettings(getGlobal()).theme,
-            pluginPermissions: { uiRead: canReadUi, uiModify: canModifyUi },
+            pluginPermissions: { uiRead: canReadUi, uiModify: canModifyUi, uiNavigate: canNavigateUi },
             locale: lang.code,
             features: ['webAnimations', 'telegramWebZ'],
             context: { preview: false, canQuery: false },
@@ -104,8 +116,18 @@ function PluginRuntime({
               }
             },
             onPluginCall: (action) => {
-              if (action.operation !== 'ui.setTheme') return;
+              if (action.operation === 'ui.openSettings') {
+                if (!hasPluginPermission(plugin.manifest.id, 'ui.navigate')) {
+                  setPluginNotice(lang('PluginNavigationDenied'));
+                  return;
+                }
 
+                openSettingsScreen({ screen: PLUGIN_SETTINGS_SCREEN_MAP[action.screen] });
+                setPluginNotice(lang('PluginNavigationRequested'));
+                return;
+              }
+
+              if (action.operation !== 'ui.setTheme') return;
               if (!hasPluginPermission(plugin.manifest.id, 'ui.modify')) {
                 setPluginNotice(lang('PluginPermissionDenied'));
                 return;
@@ -135,7 +157,7 @@ function PluginRuntime({
       hostRef.current?.destroy();
       hostRef.current = undefined;
     };
-  }, [plugin.manifest.id, plugin.source, lang.code, canReadUi, canModifyUi]);
+  }, [plugin.manifest.id, plugin.source, lang.code, canReadUi, canModifyUi, canNavigateUi]);
 
   useEffect(() => {
     hostRef.current?.setTheme(theme);
@@ -148,6 +170,9 @@ function PluginRuntime({
       </div>
       {plugin.manifest.permissions?.includes('ui.modify') && !canModifyUi && (
         <p className={styles.error}>{lang('PluginPermissionDenied')}</p>
+      )}
+      {plugin.manifest.permissions?.includes('ui.navigate') && !canNavigateUi && (
+        <p className={styles.error}>{lang('PluginNavigationDenied')}</p>
       )}
       {pluginNotice && <p className={styles.error}>{pluginNotice}</p>}
       {runtimeError && <p className={styles.error}>{lang('PluginRuntimeFailed')}</p>}
