@@ -35,7 +35,7 @@ Example:
 
 A package may declare an optional `manifest.permissions` array. Supported permission IDs are:
 
-- `ui.read`, `ui.modify`
+- `ui.read`, `ui.modify`, `ui.navigate`
 - `messages.read`, `messages.send`, `messages.delete`
 - `chats.read`, `chats.manage`, `chats.delete`
 - `channels.manage`, `channels.delete`
@@ -75,9 +75,19 @@ TelegramWebZ.setTheme('dark');  // or 'light'
 
 The host validates the operation and theme value again, then updates the app's shared appearance setting. If the permission is revoked, the plugin runtime restarts without the setter. The `TelegramWebZ` global is not installed in ordinary Telegram bot widgets.
 
+### Open an approved settings section
+
+Requires `ui.navigate` and a direct user tap in the plugin panel:
+
+```js
+TelegramWebZ.openSettings('general');
+```
+
+The supported keys are `general`, `privacy`, `notifications`, `storage`, `language`, `plugins` and `performance`. Both the sandbox and the app host validate the key against this allowlist. The API cannot open arbitrary internal routes or security-sensitive settings screens.
+
 ## API limitations
 
-Only the theme read and theme change capabilities are connected at this stage. Other declared permissions are reserved for later API groups and do not provide functionality until their specific host handlers exist. Plugins never receive the app's internal objects, account data, session credentials, login codes or passwords.
+Only theme reading, theme changes and navigation to the approved settings sections are connected at this stage. Other declared permissions are reserved for later API groups and do not provide functionality until their specific host handlers exist. Plugins never receive the app's internal objects, account data, session credentials, login codes or passwords.
 
 ## In-app catalog
 
