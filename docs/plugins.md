@@ -1,0 +1,41 @@
+# Telegram Web Z plugins (API v1)
+
+A plugin package is a UTF-8 JSON file with the `.tgplugin` extension. The same package can be placed in the in-app catalog or sent as a document in a Telegram chat.
+
+Example:
+
+```json
+{
+  "format": "telegram-web-z-plugin",
+  "apiVersion": 1,
+  "manifest": {
+    "id": "author.example",
+    "name": "Example plugin",
+    "version": "1.0.0",
+    "description": "A short description.",
+    "author": "Author",
+    "icon": "🧩"
+  },
+  "source": "document.body.textContent = 'Hello from the plugin';"
+}
+```
+
+## Current runtime
+
+- The manifest ID must contain 2–64 lowercase letters, digits, dots, underscores or hyphens.
+- Package size is limited to 256 KB; JavaScript source is limited to 160 KB.
+- An optional icon can be an emoji/text symbol or an embedded PNG, JPEG or WebP data URI. Remote icon URLs are not accepted.
+- Plugin JavaScript runs only after the user installs the package and opens an enabled plugin.
+- Each plugin runs in an opaque-origin iframe with scripts enabled, but without same-origin access, network requests, popups, external frames or access to the Telegram Web Z page.
+- The current API is intentionally UI-only: a plugin can build its own panel, but cannot read chats, send messages, change account settings or modify the application interface.
+- Installed packages and enabled states are stored locally in this browser profile. They are not synced to Telegram or other devices.
+
+## In-app catalog
+
+The catalog is served from `public/plugin-catalog.json`. Each entry includes display metadata and a same-origin `packageUrl`. The catalog metadata is for discovery only; the package manifest is validated again before installation.
+
+## Installing from a Telegram message
+
+Send a `.tgplugin` file as a document. Tapping the document opens the app's installation dialog. The plugin is not stored or run until the user confirms installation. The optional “Enable immediately after installation” setting controls its initial enabled state.
+
+Do not place secrets, API tokens or account credentials in plugin packages. Future plugin APIs will use explicit capabilities and user-granted permissions.
