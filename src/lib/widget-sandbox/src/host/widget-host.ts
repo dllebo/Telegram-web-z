@@ -41,7 +41,8 @@ export type PluginSettingsScreen = (
 
 export type PluginAction =
   | { operation: 'ui.setTheme'; theme: 'light' | 'dark' }
-  | { operation: 'ui.openSettings'; screen: PluginSettingsScreen };
+  | { operation: 'ui.openSettings'; screen: PluginSettingsScreen }
+  | { operation: 'messages.getRecent'; requestId: number; limit: number };
 
 export interface BubbleGesture {
   action: BubbleAction;
@@ -124,7 +125,7 @@ export interface WidgetHostOptions {
   /** What the widget asked the client to do, checked (URL rules, user activation, the haptic rate limit). */
   onAction?: (action: WidgetAction) => void;
   /** A validated app-only plugin command. The owner checks its installed-plugin permission before acting. */
-  onPluginCall?: (action: PluginAction) => void;
+  onPluginCall?: (action: PluginAction) => unknown | Promise<unknown>;
   /** The new full content of a Web Storage area, at the end of each task that changed it. */
   onStorageCommit?: (area: 'local' | 'session', values: Record<string, string>) => void;
   /**
@@ -203,7 +204,7 @@ const PLUGIN_SETTINGS_SCREENS = new Set<unknown>([
   'general', 'privacy', 'notifications', 'storage', 'language', 'plugins', 'performance',
 ]);
 
-function checkPluginCall(method: unknown, args: unknown): PluginAction | undefined {
+function checkPluginCall(method: unknown, args: unknown, requestId: unknown): PluginAction | undefined {
   if (
     method === 'ui.setTheme'
     && Array.isArray(args)
@@ -220,6 +221,19 @@ function checkPluginCall(method: unknown, args: unknown): PluginAction | undefin
     && PLUGIN_SETTINGS_SCREENS.has(args[0])
   ) {
     return { operation: 'ui.openSettings', screen: args[0] as PluginSettingsScreen };
+  }
+
+  if (
+    method === 'messages.getRecent'
+    && Array.isArray(args)
+    && args.length === 1
+    && Number.isInteger(requestId)
+    && (requestId as number) > 0
+    && Number.isInteger(args[0])
+    && (args[0] as number) >= 1
+    && (args[0] as number) <= 30
+  ) {
+    return { operation: 'messages.getRecent', requestId: requestId as number, limit: args[0] as number };
   }
 
   return undefined;
@@ -355,6 +369,25 @@ export class WidgetHost {
     if (pooled) for (const m of pooled.pending.splice(0)) this.onWorker(m);
     if (opts.workerPool) this.toWorker({ type: 'start', html, config });
     else this.toWorker({ type: 'init', html, config });
+  }
+
+  private sendPluginResult(requestId: number, result?: unknown, error?: string) {
+    if (this.destroyed || this.dead) return;
+
+    let safeResult: unknown;
+    if (!error) {
+      try {
+        const json = JSON.stringify(result ?? null);
+        if (json.length > 32 * 1024) throw new Error('Plugin response exceeded 32 KB.');
+        safeResult = JSON.parse(json);
+      } catch (err) {
+        error = err instanceof Error ? err.message : 'Plugin response could not be serialized.';
+      }
+    }
+
+    this.toWorker(error
+      ? { type: 'pluginResult', requestId, error: error.slice(0, 512) }
+      : { type: 'pluginResult', requestId, result: safeResult });
   }
 
   setTheme(theme: 'light' | 'dark' | WidgetTheme) {
@@ -706,14 +739,29 @@ export class WidgetHost {
       case 'pluginCall': {
         if (this.context.preview || this.destroyed || this.dead) break;
 
-        const action = checkPluginCall(msg.method, msg.args);
+        const action = checkPluginCall(msg.method, msg.args, msg.requestId);
         if (!action) {
           this.opts.onDiag?.('plugin-api-rejected', 'unknown plugin operation or malformed arguments');
+          if (Number.isInteger(msg.requestId) && (msg.requestId as number) > 0) {
+            this.toWorker({ type: 'pluginResult', requestId: msg.requestId as number, error: 'Unsupported plugin request.' });
+          }
           break;
         }
 
         if (this.policy === 'strict' && !this.activation.accept(msg.gesture, performance.now(), this.visible)) {
           this.opts.onDiag?.('activation-blocked', 'TelegramWebZ commands need a tap on the visible plugin panel');
+          if (action.operation === 'messages.getRecent') {
+            this.toWorker({ type: 'pluginResult', requestId: action.requestId, error: 'This request needs a direct tap on the open plugin panel.' });
+          }
+          break;
+        }
+
+        if (action.operation === 'messages.getRecent') {
+          Promise.resolve().then(() => this.opts.onPluginCall?.(action)).then((result) => {
+            this.sendPluginResult(action.requestId, result);
+          }).catch((error: unknown) => {
+            this.sendPluginResult(action.requestId, undefined, error instanceof Error ? error.message : 'Plugin request failed.');
+          });
           break;
         }
 
