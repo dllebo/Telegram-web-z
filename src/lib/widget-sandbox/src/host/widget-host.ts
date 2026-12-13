@@ -35,6 +35,11 @@ export type {
 export type { BubbleAction, Gesture, GestureClaim } from '../shared/gesture-policy';
 
 /** A press the bubble took (`bubbleGestures`): what the bubble does with it, and where the pointer was, in widget coordinates. */
+export interface PluginAction {
+  operation: 'ui.setTheme';
+  theme: 'light' | 'dark';
+}
+
 export interface BubbleGesture {
   action: BubbleAction;
   gesture: Gesture;
@@ -113,6 +118,8 @@ export interface WidgetHostOptions {
   onStats?: (stats: Stats & { nodes: number }) => void;
   /** What the widget asked the client to do, checked (URL rules, user activation, the haptic rate limit). */
   onAction?: (action: WidgetAction) => void;
+  /** A validated app-only plugin command. The owner checks its installed-plugin permission before acting. */
+  onPluginCall?: (action: PluginAction) => void;
   /** The new full content of a Web Storage area, at the end of each task that changed it. */
   onStorageCommit?: (area: 'local' | 'session', values: Record<string, string>) => void;
   /**
@@ -186,6 +193,19 @@ const BUBBLE_PHASES = new Set<unknown>(['start', 'end', 'cancel']);
 /** The worker's messages whose handling costs this thread more than a model of it says (sanitizing, applying). */
 const HOST_WORK = new Set<unknown>(['ops', 'anim', 'listen', 'pd']);
 const MAX_POINTER_COORDINATE = 1000000;
+
+function checkPluginCall(method: unknown, args: unknown): PluginAction | undefined {
+  if (
+    method === 'ui.setTheme'
+    && Array.isArray(args)
+    && args.length === 1
+    && (args[0] === 'light' || args[0] === 'dark')
+  ) {
+    return { operation: 'ui.setTheme', theme: args[0] };
+  }
+
+  return undefined;
+}
 
 export class WidgetHost {
   /** The renderer's element in the bubble (an iframe for the product renderer, a canvas for Blitz). */
@@ -658,6 +678,23 @@ export class WidgetHost {
         }
         this.opts.onAction?.(action);
         this.opts.onBridge?.(method, msg.args as unknown[]);
+        break;
+      }
+      case 'pluginCall': {
+        if (this.context.preview || this.destroyed || this.dead) break;
+
+        const action = checkPluginCall(msg.method, msg.args);
+        if (!action) {
+          this.opts.onDiag?.('plugin-api-rejected', 'unknown plugin operation or malformed arguments');
+          break;
+        }
+
+        if (this.policy === 'strict' && !this.activation.accept(msg.gesture, performance.now(), this.visible)) {
+          this.opts.onDiag?.('activation-blocked', 'TelegramWebZ commands need a tap on the visible plugin panel');
+          break;
+        }
+
+        this.opts.onPluginCall?.(action);
         break;
       }
       case 'storage': {

@@ -371,6 +371,8 @@ export type WorkerToHost =
   | { type: 'log'; level: string; text: string }
   | { type: 'diag'; kind: string; detail: string }
   | { type: 'bridge'; method: string; args: unknown; gesture?: number }
+  /** App-only plugin command; the owning WidgetHost validates it again. */
+  | { type: 'pluginCall'; method: string; args: unknown; gesture?: number }
   /** The areas of Web Storage a task changed, in full (`__host('storage', …)`, docs/sdk-v1.md §3.2). */
   | { type: 'storage'; commit: unknown }
   // Messages produced by the trusted worker glue:

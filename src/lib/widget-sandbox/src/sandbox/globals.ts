@@ -562,6 +562,19 @@ export function configureWidget(config: Record<string, unknown>) {
   const v = checkViewer(config.viewer).viewer;
   viewer = v && Object.freeze(v);
   walletAvailable = config.wallet === true && canQuery;
+
+  if (Array.isArray(config.features) && config.features.includes('telegramWebZ')) {
+    G.TelegramWebZ = Object.freeze({
+      setTheme(theme: unknown) {
+        if (theme !== 'light' && theme !== 'dark') {
+          throw new TypeError("TelegramWebZ.setTheme: theme must be 'light' or 'dark'");
+        }
+        host('plugin', JSON.stringify(['ui.setTheme', [theme]]));
+      },
+    });
+  } else {
+    delete G.TelegramWebZ;
+  }
 }
 
 /** The client's `setData`: the full state of both strings; `chatDataChanged`, then `publicDataChanged`, for each that differs, in this task. */

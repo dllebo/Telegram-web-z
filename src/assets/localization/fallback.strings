@@ -4722,3 +4722,4 @@
 "PluginPermAccountReadDesc" = "Read basic profile information and supported settings.";
 "PluginPermAccountSettings" = "Change account settings";
 "PluginPermAccountSettingsDesc" = "Change supported preferences; passwords, login codes, and session credentials are never exposed.";
+"PluginPermissionDenied" = "This plugin needs the “Change appearance and layout” permission. Grant it in plugin settings first.";

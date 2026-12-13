@@ -5,6 +5,10 @@ import type { WorkerPool } from './worker-pool';
 import { type SandboxPolicy, type Stats } from '../shared/protocol';
 export type { ChatType, ContentSafeArea, RequestFailure, SignDataPayload, WalletCall, WalletFailure, WalletMessage, WalletTransaction, WidgetAction, WidgetContext, WidgetData, WidgetRequest, WidgetRequestAnswer, WidgetTheme, WidgetUser, WidgetViewer, } from '../shared/sdk-policy';
 export type { BubbleAction, Gesture, GestureClaim } from '../shared/gesture-policy';
+export interface PluginAction {
+    operation: 'ui.setTheme';
+    theme: 'light' | 'dark';
+}
 /** A press the bubble took (`bubbleGestures`): what the bubble does with it, and where the pointer was, in widget coordinates. */
 export interface BubbleGesture {
     action: BubbleAction;
@@ -85,6 +89,8 @@ export interface WidgetHostOptions {
     }) => void;
     /** What the widget asked the client to do, checked (URL rules, user activation, the haptic rate limit). */
     onAction?: (action: WidgetAction) => void;
+    /** A validated app-only plugin command. The owner checks its installed-plugin permission before acting. */
+    onPluginCall?: (action: PluginAction) => void;
     /** The new full content of a Web Storage area, at the end of each task that changed it. */
     onStorageCommit?: (area: 'local' | 'session', values: Record<string, string>) => void;
     /**

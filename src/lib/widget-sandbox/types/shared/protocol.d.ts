@@ -637,6 +637,13 @@ export type WorkerToHost = {
     args: unknown;
     gesture?: number;
 }
+/** App-only plugin command; the owning WidgetHost validates it again. */
+ | {
+    type: 'pluginCall';
+    method: string;
+    args: unknown;
+    gesture?: number;
+}
 /** The areas of Web Storage a task changed, in full (`__host('storage', …)`, docs/sdk-v1.md §3.2). */
  | {
     type: 'storage';

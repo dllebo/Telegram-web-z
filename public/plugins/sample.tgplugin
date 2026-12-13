@@ -5,9 +5,12 @@
     "id": "sample.hello",
     "name": "Sandbox example",
     "version": "1.0.0",
-    "description": "A small demo that shows how a plugin panel is isolated from Telegram Web Z.",
+    "description": "A sandbox demo with an optional, permission-gated theme control.",
     "author": "Telegram Web Z",
-    "icon": "🧩"
+    "icon": "🧩",
+    "permissions": [
+      "ui.modify"
+    ]
   },
-  "source": "const card = document.createElement('main');\ncard.innerHTML = '<h2>Plugin is running</h2><p>This panel is rendered inside the isolated sandbox. It cannot access Telegram Web Z, your chats, or network requests.</p><button id=\"hello\">Test interaction</button><p id=\"status\" aria-live=\"polite\">Ready</p>';\ncard.style.cssText = 'max-width: 560px; margin: 0 auto; padding: 18px; border-radius: 16px; background: #20232b; color: #f5f6fa;';\ndocument.body.appendChild(card);\ndocument.getElementById('hello').addEventListener('click', () => { document.getElementById('status').textContent = 'The sandboxed plugin responded.'; });"
+  "source": "const card = document.createElement('main');\ncard.innerHTML = '<h2>Plugin is running</h2><p>This panel runs in the isolated sandbox. It cannot access chats, account credentials, or network requests.</p><div style=\"display:flex;gap:8px;flex-wrap:wrap\"><button id=\"theme-dark\">Dark theme</button><button id=\"theme-light\">Light theme</button></div><p id=\"status\" aria-live=\"polite\">Ready</p>';\ncard.style.cssText = 'max-width: 560px; margin: 0 auto; padding: 18px; border-radius: 16px; background: #20232b; color: #f5f6fa;';\ndocument.body.appendChild(card);\ndocument.getElementById('theme-dark').addEventListener('click', () => { TelegramWebZ.setTheme('dark'); document.getElementById('status').textContent = 'Requested dark theme.'; });\ndocument.getElementById('theme-light').addEventListener('click', () => { TelegramWebZ.setTheme('light'); document.getElementById('status').textContent = 'Requested light theme.'; });"
 }

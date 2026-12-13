@@ -42,9 +42,19 @@ A package may declare an optional `manifest.permissions` array. Supported permis
 
 Every requested permission is unchecked by default. The user can grant selected permissions during installation and later revoke or restore them in Settings → Plugins. Grants are stored locally with the installed package. Older installed packages are migrated with no granted permissions.
 
-The host-side helpers `hasPluginPermission` and `requirePluginPermission` are the permission gate for future Plugin API handlers. A handler must check its permission before dispatching an operation. Irreversible operations must also request a separate confirmation at the time of the operation, and Telegram's server-side account rights remain authoritative.
+The host-side helpers `hasPluginPermission` and `requirePluginPermission` are the permission gate for Plugin API handlers. A handler checks its permission again immediately before dispatching an operation. Irreversible operations will also require a separate confirmation at the time of the operation, and Telegram's server-side account rights remain authoritative.
 
-**Current limitation:** this change adds the permission manifest, grant storage and user controls. The QuickJS widget sandbox still exposes no Telegram chat or account actions, and these grants are not passed into plugin JavaScript yet. The next API layer will add narrowly scoped methods one group at a time; it will not expose the app's internal objects, session credentials, login codes or passwords.
+### Connected API
+
+The first app capability is available only in the installed-plugin runtime:
+
+```js
+TelegramWebZ.setTheme('dark');  // or 'light'
+```
+
+It requires the `ui.modify` permission and a direct user tap in the plugin panel. The host validates the operation and theme value again, then updates the app's shared appearance setting. The `TelegramWebZ` global is not installed in ordinary Telegram bot widgets.
+
+**Current limitation:** only `ui.setTheme` is connected so far. The other declared permissions are ready for later API groups but do not grant any functionality until their specific host handlers exist. Plugins never receive the app's internal objects, session credentials, login codes or passwords.
 
 ## In-app catalog
 

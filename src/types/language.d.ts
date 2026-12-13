@@ -3548,6 +3548,7 @@ export interface LangPair {
   'PluginPermAccountReadDesc': undefined;
   'PluginPermAccountSettings': undefined;
   'PluginPermAccountSettingsDesc': undefined;
+  'PluginPermissionDenied': undefined;
 }
 
 export interface LangPairWithVariables<V = LangVariable> {

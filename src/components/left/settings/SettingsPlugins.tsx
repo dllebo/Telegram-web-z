@@ -4,10 +4,10 @@ import type { PluginPackage, PluginPermission } from '../../../util/plugins';
 import type { InstalledPlugin } from '../../../util/plugins';
 
 import {
-  getInstalledPlugins, parsePluginPackage, removePlugin, setPluginEnabled, setPluginPermissions,
+  getInstalledPlugins, hasPluginPermission, parsePluginPackage, removePlugin, setPluginEnabled, setPluginPermissions,
 } from '../../../util/plugins';
 
-import { getGlobal } from '../../../global';
+import { getActions, getGlobal } from '../../../global';
 import { forceMutation } from '../../../lib/fasterdom/fasterdom';
 import type { WidgetHost } from '../../../lib/widget-sandbox';
 import { selectSharedSettings } from '../../../global/selectors/sharedState';
@@ -52,16 +52,19 @@ function renderPluginIcon(icon?: string) {
 }
 
 function PluginRuntime({ plugin }: { plugin: PluginPackage }) {
+  const { setSharedSettingOption } = getActions();
   const lang = useLang();
   const mountRef = useRef<HTMLDivElement>();
   const hostRef = useRef<WidgetHost>();
   const [height, setHeight] = useState(160);
   const [runtimeError, setRuntimeError] = useState<string>();
+  const [permissionDenied, setPermissionDenied] = useState(false);
 
   useEffect(() => {
     let isCancelled = false;
     setHeight(160);
     setRuntimeError(undefined);
+    setPermissionDenied(false);
 
     async function startPlugin() {
       try {
@@ -78,7 +81,7 @@ function PluginRuntime({ plugin }: { plugin: PluginPackage }) {
           host = new Runtime(mount, html, {
             theme: selectSharedSettings(getGlobal()).theme,
             locale: lang.code,
-            features: ['webAnimations'],
+            features: ['webAnimations', 'telegramWebZ'],
             context: { preview: false, canQuery: false },
             visible: true,
             stoppedLabel: lang('WidgetStopped'),
@@ -86,6 +89,20 @@ function PluginRuntime({ plugin }: { plugin: PluginPackage }) {
             onError: (message) => setRuntimeError(message),
             onDead: (reason) => setRuntimeError(reason),
             onLoaded: () => setRuntimeError(undefined),
+            onPluginCall: (action) => {
+              if (action.operation !== 'ui.setTheme') return;
+
+              if (!hasPluginPermission(plugin.manifest.id, 'ui.modify')) {
+                setPermissionDenied(true);
+                return;
+              }
+
+              setPermissionDenied(false);
+              setSharedSettingOption({
+                theme: action.theme,
+                shouldUseSystemTheme: false,
+              });
+            },
           });
           host.element.setAttribute('role', 'region');
           host.element.setAttribute('aria-label', plugin.manifest.name);
@@ -108,6 +125,7 @@ function PluginRuntime({ plugin }: { plugin: PluginPackage }) {
   return (
     <div className={styles.pluginRuntime} style={`--plugin-height: ${height}px`}>
       <div ref={mountRef} className={styles.pluginRuntimeMount} />
+      {permissionDenied && <p className={styles.error}>{lang('PluginPermissionDenied')}</p>}
       {runtimeError && <p className={styles.error}>{lang('PluginRuntimeFailed')}</p>}
     </div>
   );
