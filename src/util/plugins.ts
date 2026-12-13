@@ -12,6 +12,10 @@ export const PLUGIN_PERMISSION_INFO = {
     labelKey: 'PluginPermUiModify',
     descriptionKey: 'PluginPermUiModifyDesc',
   },
+  'ui.navigate': {
+    labelKey: 'PluginPermUiNavigate',
+    descriptionKey: 'PluginPermUiNavigateDesc',
+  },
   'messages.read': {
     labelKey: 'PluginPermMessagesRead',
     descriptionKey: 'PluginPermMessagesReadDesc',
