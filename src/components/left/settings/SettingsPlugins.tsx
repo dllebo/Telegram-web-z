@@ -59,6 +59,8 @@ function PluginRuntime({ plugin }: { plugin: PluginPackage }) {
 
   useEffect(() => {
     let isCancelled = false;
+    setHeight(160);
+    setRuntimeError(undefined);
 
     async function startPlugin() {
       try {
@@ -247,7 +249,7 @@ const SettingsPlugins = ({ isActive, onReset }: OwnProps) => {
         )}
       </Island>
 
-      {activePlugin && activePlugin.enabled && (
+      {isActive !== false && activePlugin && activePlugin.enabled && (
         <>
           <IslandTitle>{activePlugin.package.manifest.name}</IslandTitle>
           <Island>
