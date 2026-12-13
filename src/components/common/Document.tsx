@@ -124,7 +124,7 @@ const Document = ({
     !isPluginInstallRequested,
     ApiMediaFormat.BlobUrl,
     undefined,
-    true,
+    false,
   );
 
   useEffect(() => {
