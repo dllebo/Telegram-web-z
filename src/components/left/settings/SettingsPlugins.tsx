@@ -202,8 +202,8 @@ const SettingsPlugins = ({ isActive, onReset }: OwnProps) => {
         throw new Error('Catalog entry does not match the plugin manifest.');
       }
       setPendingPlugin(plugin);
-    } catch (error) {
-      setCatalogError(error instanceof Error ? error.message : lang('PluginCatalogLoadFailed'));
+    } catch {
+      setCatalogError(lang('PluginCatalogLoadFailed'));
     } finally {
       setLoadingPluginId(undefined);
     }
