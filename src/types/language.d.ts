@@ -3572,6 +3572,10 @@ export interface LangPair {
   'PluginActionNeedsTap': undefined;
   'PluginActionRejected': undefined;
   'PluginThemeCommandSent': undefined;
+  'PluginPermUiNavigate': undefined;
+  'PluginPermUiNavigateDesc': undefined;
+  'PluginNavigationDenied': undefined;
+  'PluginNavigationRequested': undefined;
 }
 
 export interface LangPairWithVariables<V = LangVariable> {
