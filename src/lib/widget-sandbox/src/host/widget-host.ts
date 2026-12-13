@@ -35,10 +35,13 @@ export type {
 export type { BubbleAction, Gesture, GestureClaim } from '../shared/gesture-policy';
 
 /** A press the bubble took (`bubbleGestures`): what the bubble does with it, and where the pointer was, in widget coordinates. */
-export interface PluginAction {
-  operation: 'ui.setTheme';
-  theme: 'light' | 'dark';
-}
+export type PluginSettingsScreen = (
+  | 'general' | 'privacy' | 'notifications' | 'storage' | 'language' | 'plugins' | 'performance'
+);
+
+export type PluginAction =
+  | { operation: 'ui.setTheme'; theme: 'light' | 'dark' }
+  | { operation: 'ui.openSettings'; screen: PluginSettingsScreen };
 
 export interface BubbleGesture {
   action: BubbleAction;
@@ -57,7 +60,7 @@ export interface WidgetHostOptions {
   /** The chat's theme (docs/sdk-v1.md §2.3, §2.4); a plain colour scheme is still accepted. */
   theme: 'light' | 'dark' | WidgetTheme;
   /** Explicit app-plugin capabilities granted to this plugin; never populated for ordinary bot widgets. */
-  pluginPermissions?: { uiRead?: boolean; uiModify?: boolean };
+  pluginPermissions?: { uiRead?: boolean; uiModify?: boolean; uiNavigate?: boolean };
   /** The client's UI language, BCP 47 (`navigator.language`, the Intl default); `en-US` when absent or malformed. */
   locale?: string;
   /**
@@ -196,6 +199,10 @@ const BUBBLE_PHASES = new Set<unknown>(['start', 'end', 'cancel']);
 const HOST_WORK = new Set<unknown>(['ops', 'anim', 'listen', 'pd']);
 const MAX_POINTER_COORDINATE = 1000000;
 
+const PLUGIN_SETTINGS_SCREENS = new Set<unknown>([
+  'general', 'privacy', 'notifications', 'storage', 'language', 'plugins', 'performance',
+]);
+
 function checkPluginCall(method: unknown, args: unknown): PluginAction | undefined {
   if (
     method === 'ui.setTheme'
@@ -204,6 +211,15 @@ function checkPluginCall(method: unknown, args: unknown): PluginAction | undefin
     && (args[0] === 'light' || args[0] === 'dark')
   ) {
     return { operation: 'ui.setTheme', theme: args[0] };
+  }
+
+  if (
+    method === 'ui.openSettings'
+    && Array.isArray(args)
+    && args.length === 1
+    && PLUGIN_SETTINGS_SCREENS.has(args[0])
+  ) {
+    return { operation: 'ui.openSettings', screen: args[0] as PluginSettingsScreen };
   }
 
   return undefined;
@@ -304,6 +320,7 @@ export class WidgetHost {
       pluginPermissions: opts.features?.includes('telegramWebZ') ? {
         uiRead: opts.pluginPermissions?.uiRead === true,
         uiModify: opts.pluginPermissions?.uiModify === true,
+        uiNavigate: opts.pluginPermissions?.uiNavigate === true,
       } : undefined,
       viewport: this.viewport,
       theme: this.theme,
