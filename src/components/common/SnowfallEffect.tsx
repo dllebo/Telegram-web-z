@@ -18,8 +18,8 @@ const SnowfallEffect = ({ intensity, count, speed, size, randomSize, isPreview }
     const speedFactor = clamp(speed, 10, 250) / 100;
     const baseSize = clamp(size, 25, 250) / 100;
     function resize() {
-      const target = isPreview ? host : host.parentElement;
-      const bounds = isPreview ? host.getBoundingClientRect() : target?.getBoundingClientRect();
+      const target = isPreview ? host : host.closest<HTMLElement>('.MessageList');
+      const bounds = target?.getBoundingClientRect();
       if (!bounds) return;
       const nextWidth = Math.max(1, bounds.width); const nextHeight = Math.max(1, bounds.height);
       const nextRatio = Math.min(window.devicePixelRatio || 1, 2);
@@ -36,12 +36,12 @@ const SnowfallEffect = ({ intensity, count, speed, size, randomSize, isPreview }
       const particleSize = baseSize * scale;
       const x = Math.random() * width;
       const y = initial ? Math.random() * height : -particleSize * 2;
-      const vy = (34 + Math.random() * 44) * speedFactor;
+      const vy = (40 + Math.random() * 60) * speedFactor;
       // Each flake gets its own lifetime, based on the distance to the bottom.
       // Short-lived flakes fade out early; longer-lived ones can cross the whole chat.
       const remainingDistance = Math.max(0, height - y + particleSize * 7);
       const fullFallTime = (remainingDistance / Math.max(1, vy)) * 1000;
-      const life = Math.max(1400, fullFallTime * (0.22 + Math.random() * 1.25));
+      const life = Math.max(1200, fullFallTime * (0.18 + Math.random() * 1.5));
       return {
         x, y,
         vx: (Math.random() - 0.5) * 12,
@@ -74,7 +74,7 @@ const SnowfallEffect = ({ intensity, count, speed, size, randomSize, isPreview }
         context.arc(p.x,p.y,Math.max(.65,p.scale*.85),0,Math.PI*2); context.fill(); context.restore();
       } else drawFlake(p,opacity);
     }
-    resize(); const observerTarget=isPreview?host:host.parentElement;
+    resize(); const observerTarget = isPreview ? host : host.closest<HTMLElement>('.MessageList');
     const observer=typeof ResizeObserver!=='undefined'&&observerTarget?new ResizeObserver(resize):undefined;
     if(observerTarget)observer?.observe(observerTarget); window.addEventListener('resize',resize);
     const startCount=Math.min(maxParticles,Math.round(maxParticles*density*.52));
@@ -82,8 +82,11 @@ const SnowfallEffect = ({ intensity, count, speed, size, randomSize, isPreview }
     function animate(time:number){
       const delta=lastTime?Math.min(34,time-lastTime):16; lastTime=time; resize(); context.clearRect(0,0,width,height);
       if(document.visibilityState==='visible'&&density>0&&maxParticles>0){
-        spawnBudget+=(delta*maxParticles*density)/4700;
-        while(spawnBudget>=1&&particles.length<maxParticles){particles.push(makeParticle());spawnBudget-=1;}
+        spawnBudget = Math.min(maxParticles, spawnBudget + (delta * maxParticles * density) / 6500);
+        while (spawnBudget >= 1) {
+          spawnBudget -= 1;
+          if (particles.length < maxParticles) particles.push(makeParticle());
+        }
         for(let i=particles.length-1;i>=0;i--){const p=particles[i]; p.age+=delta;
           p.x+=(p.vx+Math.sin(p.age/650+p.phase)*3)*delta/1000; p.y+=p.vy*delta/1000;
           p.rotation+=p.rotationSpeed*delta/1000; draw(p);

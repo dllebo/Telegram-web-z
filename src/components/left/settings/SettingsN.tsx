@@ -3,12 +3,12 @@ import { getActions, withGlobal } from '../../../global';
 import { selectSharedSettings } from '../../../global/selectors/sharedState';
 import useHistoryBack from '../../../hooks/useHistoryBack';
 import useLang from '../../../hooks/useLang';
-import buildClassName from '../../../util/buildClassName';
 import Island, { IslandTitle } from '../../gili/layout/Island';
 import Checkbox from '../../ui/Checkbox';
 import ListItem from '../../ui/ListItem';
 import RangeSlider from '../../ui/RangeSlider';
 import SnowfallEffect from '../../common/SnowfallEffect';
+import TabList from '../../ui/TabList';
 import SettingsPlugins from './SettingsPlugins';
 import styles from './SettingsN.module.scss';
 
@@ -40,10 +40,13 @@ const SettingsN = ({ isActive, onReset, deletedMessagesCount, shouldSaveDeletedM
   const handleDeletedMessagesChange = (isEnabled: boolean) => setSettingOption({ shouldSaveDeletedMessages: isEnabled });
   return (
     <div className="settings-content custom-scroll">
-      <div className={styles.tabs} role="tablist" aria-label={lang('NSettings')}>
-        {SETTINGS_TABS.map(({ id, label }) => <button key={id} type="button" role="tab" aria-selected={activeTab === id}
-          className={buildClassName(styles.tab, activeTab === id && styles.tabActive)} onClick={() => setActiveTab(id)}>{lang(label)}</button>)}
-      </div>
+      <TabList
+        tabs={SETTINGS_TABS.map(({ label }) => ({ title: lang(label) }))}
+        activeTab={SETTINGS_TABS.findIndex(({ id }) => id === activeTab)}
+        className={styles.tabs}
+        stretched
+        onSwitchTab={(index) => setActiveTab(SETTINGS_TABS[index].id)}
+      />
       {activeTab === 'deleted' && <>
         <IslandTitle>{lang('NTabDeleted')}</IslandTitle><Island>
           <ListItem icon="delete" iconBg="red" narrow>{lang('NDeletedSavedCount')}<span className="settings-item__current-value">{deletedMessagesCount}</span></ListItem>
