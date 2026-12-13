@@ -4726,3 +4726,7 @@
 "PluginActionNeedsTap" = "This command was blocked. Tap the button directly inside the open plugin panel and try again.";
 "PluginActionRejected" = "The app did not recognize this plugin command.";
 "PluginThemeCommandSent" = "The theme-change request was sent to the app. If the theme did not change, check the plugin permission.";
+"PluginPermUiNavigate" = "Open app sections";
+"PluginPermUiNavigateDesc" = "Open a limited set of approved settings sections. Security-sensitive screens and arbitrary internal routes are not available.";
+"PluginNavigationDenied" = "This plugin needs the “Open app sections” permission. Grant it in plugin settings first.";
+"PluginNavigationRequested" = "Opening the selected app section.";
