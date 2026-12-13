@@ -61,7 +61,7 @@ export interface WidgetHostOptions {
   /** The chat's theme (docs/sdk-v1.md §2.3, §2.4); a plain colour scheme is still accepted. */
   theme: 'light' | 'dark' | WidgetTheme;
   /** Explicit app-plugin capabilities granted to this plugin; never populated for ordinary bot widgets. */
-  pluginPermissions?: { uiRead?: boolean; uiModify?: boolean; uiNavigate?: boolean };
+  pluginPermissions?: { uiRead?: boolean; uiModify?: boolean; uiNavigate?: boolean; messagesRead?: boolean };
   /** The client's UI language, BCP 47 (`navigator.language`, the Intl default); `en-US` when absent or malformed. */
   locale?: string;
   /**
@@ -335,6 +335,7 @@ export class WidgetHost {
         uiRead: opts.pluginPermissions?.uiRead === true,
         uiModify: opts.pluginPermissions?.uiModify === true,
         uiNavigate: opts.pluginPermissions?.uiNavigate === true,
+        messagesRead: opts.pluginPermissions?.messagesRead === true,
       } : undefined,
       viewport: this.viewport,
       theme: this.theme,
