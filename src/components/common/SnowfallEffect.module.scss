@@ -1,0 +1,4 @@
+.root{pointer-events:none;overflow:visible}
+.chat{position:sticky;top:0;z-index:15;display:block;width:100%;height:0;margin:0;pointer-events:none}
+.preview{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.canvas{display:block;pointer-events:none}

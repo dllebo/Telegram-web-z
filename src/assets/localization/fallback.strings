@@ -4730,3 +4730,37 @@
 "PluginPermUiNavigateDesc" = "Open a limited set of approved settings sections. Security-sensitive screens and arbitrary internal routes are not available.";
 "PluginNavigationDenied" = "This plugin needs the “Open app sections” permission. Grant it in plugin settings first.";
 "PluginNavigationRequested" = "Opening the selected app section.";
+
+
+"NSettings" = "N Settings";
+"NSettingsDesc" = "Additional controls for privacy, plugins and visual effects.";
+"NTabDeleted" = "Deleted";
+"NTabGhost" = "Ghost Mode";
+"NTabPlugins" = "Plugins";
+"NTabVisual" = "Visual";
+"NDeletedSavedCount" = "Saved deleted messages";
+"NDeletedShowInlineAbout" = "Show saved deleted messages inline in their original chats.";
+"NGhostOptions" = "Ghost Mode options";
+"NGhostHideTyping" = "Hide typing and activity";
+"NGhostHideTypingAbout" = "Do not send activity statuses such as typing, recording audio or video, or choosing a sticker.";
+"NGhostHideOnline" = "Hide online status";
+"NGhostHideOnlineAbout" = "Ask Telegram to keep this session offline where supported.";
+"NGhostHideReadReceipts" = "Hide read receipts";
+"NGhostHideReadReceiptsAbout" = "Do not send message read-history updates while Ghost Mode is enabled.";
+"NGhostHideMediaViews" = "Hide media views";
+"NGhostHideMediaViewsAbout" = "Do not notify Telegram when you open media that sends a view update.";
+"NPluginsActive" = "Active";
+"NPluginsCatalog" = "Catalog";
+"NPluginsToggle" = "Enable plugins";
+"NPluginsToggleAbout" = "The master switch pauses every plugin without uninstalling it or changing its individual enabled state.";
+"NPluginsGlobalDisabled" = "Plugins are paused. Installed packages and permissions are kept.";
+"NVisualTitle" = "Visual settings";
+"NSnowfallEnabled" = "Force snowfall in chats";
+"NSnowfallEnabledAbout" = "Show the snowfall effect in chats all year round, regardless of the date.";
+"NSnowfallPreview" = "Snowfall preview";
+"NSnowfallIntensity" = "Intensity";
+"NSnowfallCount" = "Maximum snowflakes";
+"NSnowfallSpeed" = "Falling speed";
+"NSnowfallSize" = "Snowflake size";
+"NSnowfallRandomSize" = "Random snowflake sizes";
+"NSnowfallRandomSizeAbout" = "Use a different size for each snowflake instead of a uniform size.";

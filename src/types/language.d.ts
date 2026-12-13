@@ -8493,6 +8493,38 @@ export interface LangPluralKeyGroups {
       | 'BoostingStarsGiveawayHowItWorksTextEnd';
     variables: 'chat' | 'count';
   };
+  'NSettings': undefined;
+  'NSettingsDesc': undefined;
+  'NTabDeleted': undefined;
+  'NTabGhost': undefined;
+  'NTabPlugins': undefined;
+  'NTabVisual': undefined;
+  'NDeletedSavedCount': undefined;
+  'NDeletedShowInlineAbout': undefined;
+  'NGhostOptions': undefined;
+  'NGhostHideTyping': undefined;
+  'NGhostHideTypingAbout': undefined;
+  'NGhostHideOnline': undefined;
+  'NGhostHideOnlineAbout': undefined;
+  'NGhostHideReadReceipts': undefined;
+  'NGhostHideReadReceiptsAbout': undefined;
+  'NGhostHideMediaViews': undefined;
+  'NGhostHideMediaViewsAbout': undefined;
+  'NPluginsActive': undefined;
+  'NPluginsCatalog': undefined;
+  'NPluginsToggle': undefined;
+  'NPluginsToggleAbout': undefined;
+  'NPluginsGlobalDisabled': undefined;
+  'NVisualTitle': undefined;
+  'NSnowfallEnabled': undefined;
+  'NSnowfallEnabledAbout': undefined;
+  'NSnowfallPreview': undefined;
+  'NSnowfallIntensity': undefined;
+  'NSnowfallCount': undefined;
+  'NSnowfallSpeed': undefined;
+  'NSnowfallSize': undefined;
+  'NSnowfallRandomSize': undefined;
+  'NSnowfallRandomSizeAbout': undefined;
 }
 
 export type RegularLangKey = keyof LangPair;

@@ -30,6 +30,7 @@ import styles from './SettingsPlugins.module.scss';
 type OwnProps = {
   isActive?: boolean;
   onReset: () => void;
+  isEmbedded?: boolean;
 };
 
 type CatalogEntry = {
@@ -226,10 +227,12 @@ function PluginRuntime({
   );
 }
 
-type StateProps = { theme: ThemeKey };
+type StateProps = { theme: ThemeKey; arePluginsEnabled: boolean };
 
-const SettingsPlugins = ({ isActive, onReset, theme }: OwnProps & StateProps) => {
+const SettingsPlugins = ({ isActive, onReset, theme, arePluginsEnabled, isEmbedded }: OwnProps & StateProps) => {
   const lang = useLang();
+  const { setSharedSettingOption } = getActions();
+  const [activeSection, setActiveSection] = useState<'active' | 'catalog'>('active');
   const [installed, setInstalled] = useState<InstalledPlugin[]>([]);
   const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
   const [isCatalogLoading, setIsCatalogLoading] = useState(true);
@@ -279,7 +282,7 @@ const SettingsPlugins = ({ isActive, onReset, theme }: OwnProps & StateProps) =>
     };
   }, [lang]);
 
-  useHistoryBack({ isActive, onBack: onReset });
+  useHistoryBack({ isActive: isEmbedded ? false : isActive, onBack: onReset });
 
   const handleCatalogInstall = async (entry: CatalogEntry) => {
     if (loadingPluginId) return;
@@ -337,129 +340,85 @@ const SettingsPlugins = ({ isActive, onReset, theme }: OwnProps & StateProps) =>
 
   return (
     <div className="settings-content custom-scroll">
-      <IslandTitle>{lang('PluginsInstalled')}</IslandTitle>
+      <IslandTitle>{lang('SettingsPlugins')}</IslandTitle>
       <Island>
-        <div className={styles.pluginList}>
-          {installed.length ? installed.map(({ package: plugin, enabled, grantedPermissions }) => (
-          <div key={plugin.manifest.id}>
-            <div className={styles.pluginRow}>
-              <div className={styles.pluginIdentity}>
-                {renderPluginIcon(plugin.manifest.icon)}
-                <div className={styles.pluginDetails}>
-                  <strong>{plugin.manifest.name}</strong>
-                  <span>{plugin.manifest.version}{plugin.manifest.author ? ` · ${plugin.manifest.author}` : ''}</span>
-                  <p>{plugin.manifest.description}</p>
-                </div>
-              </div>
-              <div className={styles.pluginControls}>
-                <Checkbox
-                  label={lang('PluginEnabled')}
-                  checked={enabled}
-                  onCheck={(value) => handleTogglePlugin(plugin.manifest.id, value)}
-                />
-                {enabled && (
-                  <Button
-                    size="smaller"
-                    color="primary"
-                    isText
-                    onClick={() => setActivePluginId(plugin.manifest.id)}
-                  >
-                    {lang('PluginOpen')}
-                  </Button>
-                )}
-                {plugin.manifest.permissions?.length && (
-                  <Button
-                    size="smaller"
-                    color="secondary"
-                    isText
-                    onClick={() => setManagingPermissionsPluginId(
-                      managingPermissionsPluginId === plugin.manifest.id ? undefined : plugin.manifest.id,
-                    )}
-                  >
-                    {lang('PluginManagePermissions')}
-                  </Button>
-                )}
-                <Button
-                  size="smaller"
-                  color="danger"
-                  isText
-                  onClick={() => handleRemovePlugin(plugin.manifest.id)}
-                >
-                  {lang('PluginRemove')}
-                </Button>
-              </div>
-            </div>
-            {managingPermissionsPluginId === plugin.manifest.id && (
-              <div className={styles.permissionsPanel}>
-                <PluginPermissionList
-                  requestedPermissions={plugin.manifest.permissions || []}
-                  grantedPermissions={grantedPermissions}
-                  onChange={(permission, isGranted) => handlePermissionChange(plugin.manifest.id, permission, isGranted)}
-                />
-              </div>
-            )}
-          </div>
-        )) : (
-          <IslandDescription>{lang('PluginsEmpty')}</IslandDescription>
-        )}
-        </div>
+        <Checkbox label={lang('NPluginsToggle')} subLabel={lang('NPluginsToggleAbout')}
+          checked={arePluginsEnabled} onCheck={(value) => setSharedSettingOption({ arePluginsEnabled: value })} />
+        {!arePluginsEnabled && <IslandDescription>{lang('NPluginsGlobalDisabled')}</IslandDescription>}
       </Island>
-
-      {isActive !== false && activePlugin && activePlugin.enabled && (
+      <div className={styles.subTabs} role="tablist" aria-label={lang('SettingsPlugins')}>
+        <button type="button" role="tab" aria-selected={activeSection === 'active'}
+          className={activeSection === 'active' ? styles.subTabActive : styles.subTab}
+          onClick={() => setActiveSection('active')}>{lang('NPluginsActive')}</button>
+        <button type="button" role="tab" aria-selected={activeSection === 'catalog'}
+          className={activeSection === 'catalog' ? styles.subTabActive : styles.subTab}
+          onClick={() => setActiveSection('catalog')}>{lang('NPluginsCatalog')}</button>
+      </div>
+      {activeSection === 'active' && (
         <>
-          <IslandTitle>{activePlugin.package.manifest.name}</IslandTitle>
-          <Island>
-            <PluginRuntime
-              plugin={activePlugin.package}
-              grantedPermissions={activePlugin.grantedPermissions}
-              theme={theme}
-            />
-            <Button isText color="secondary" onClick={() => setActivePluginId(undefined)}>
-              {lang('PluginClose')}
-            </Button>
+          <IslandTitle>{lang('PluginsInstalled')}</IslandTitle><Island>
+            <div className={styles.pluginList}>
+              {installed.length ? installed.map(({ package: plugin, enabled, grantedPermissions }) => (
+                <div key={plugin.manifest.id}>
+                  <div className={styles.pluginRow}>
+                    <div className={styles.pluginIdentity}>{renderPluginIcon(plugin.manifest.icon)}
+                      <div className={styles.pluginDetails}><strong>{plugin.manifest.name}</strong>
+                        <span>{plugin.manifest.version}{plugin.manifest.author ? ' · ' + plugin.manifest.author : ''}</span>
+                        <p>{plugin.manifest.description}</p>
+                      </div>
+                    </div>
+                    <div className={styles.pluginControls}>
+                      <Checkbox label={lang('PluginEnabled')} checked={enabled}
+                        onCheck={(value) => handleTogglePlugin(plugin.manifest.id, value)} />
+                      {enabled && arePluginsEnabled && <Button size="smaller" color="primary" isText
+                        onClick={() => setActivePluginId(plugin.manifest.id)}>{lang('PluginOpen')}</Button>}
+                      {plugin.manifest.permissions?.length && <Button size="smaller" color="secondary" isText
+                        onClick={() => setManagingPermissionsPluginId(managingPermissionsPluginId === plugin.manifest.id ? undefined : plugin.manifest.id)}>
+                        {lang('PluginManagePermissions')}</Button>}
+                      <Button size="smaller" color="danger" isText
+                        onClick={() => handleRemovePlugin(plugin.manifest.id)}>{lang('PluginRemove')}</Button>
+                    </div>
+                  </div>
+                  {managingPermissionsPluginId === plugin.manifest.id && <div className={styles.permissionsPanel}>
+                    <PluginPermissionList requestedPermissions={plugin.manifest.permissions || []}
+                      grantedPermissions={grantedPermissions}
+                      onChange={(permission, isGranted) => handlePermissionChange(plugin.manifest.id, permission, isGranted)} />
+                  </div>}
+                </div>
+              )) : <IslandDescription>{lang('PluginsEmpty')}</IslandDescription>}
+            </div>
+          </Island>
+          {isActive !== false && arePluginsEnabled && activePlugin && activePlugin.enabled && <>
+            <IslandTitle>{activePlugin.package.manifest.name}</IslandTitle><Island>
+              <PluginRuntime plugin={activePlugin.package} grantedPermissions={activePlugin.grantedPermissions} theme={theme} />
+              <Button isText color="secondary" onClick={() => setActivePluginId(undefined)}>{lang('PluginClose')}</Button>
+            </Island>
+          </>}
+        </>
+      )}
+      {activeSection === 'catalog' && (
+        <>
+          <IslandTitle>{lang('PluginsCatalog')}</IslandTitle>
+          <IslandDescription>{lang('SettingsPluginsDesc')}</IslandDescription><Island>
+            {isCatalogLoading && <IslandDescription>{lang('PluginCatalogLoading')}</IslandDescription>}
+            {!isCatalogLoading && !availableCatalog.length && <IslandDescription>{lang('PluginCatalogEmpty')}</IslandDescription>}
+            <div className={styles.pluginList}>
+              {availableCatalog.map((entry) => <div className={styles.catalogRow} key={entry.id}>
+                <div className={styles.pluginIdentity}>{renderPluginIcon(entry.icon)}
+                  <div className={styles.pluginDetails}><strong>{entry.name}</strong>
+                    <span>{entry.version}{entry.author ? ' · ' + entry.author : ''}</span>
+                    <p>{entry.description}</p>
+                  </div>
+                </div>
+                <Button size="smaller" color="primary" isText isLoading={loadingPluginId === entry.id}
+                  disabled={Boolean(loadingPluginId)} onClick={() => handleCatalogInstall(entry)}>{lang('PluginInstall')}</Button>
+              </div>)}
+            </div>
+            {catalogError && <p className={styles.error}>{catalogError}</p>}
           </Island>
         </>
       )}
-
-      <IslandTitle>{lang('PluginsCatalog')}</IslandTitle>
-      <IslandDescription>{lang('SettingsPluginsDesc')}</IslandDescription>
-      <Island>
-        {isCatalogLoading && <IslandDescription>{lang('PluginCatalogLoading')}</IslandDescription>}
-        {!isCatalogLoading && !availableCatalog.length && (
-          <IslandDescription>{lang('PluginCatalogEmpty')}</IslandDescription>
-        )}
-        <div className={styles.pluginList}>
-          {availableCatalog.map((entry) => (
-          <div className={styles.catalogRow} key={entry.id}>
-            <div className={styles.pluginIdentity}>
-              {renderPluginIcon(entry.icon)}
-              <div className={styles.pluginDetails}>
-                <strong>{entry.name}</strong>
-                <span>{entry.version}{entry.author ? ` · ${entry.author}` : ''}</span>
-                <p>{entry.description}</p>
-              </div>
-            </div>
-            <Button
-              size="smaller"
-              color="primary"
-              isText
-              isLoading={loadingPluginId === entry.id}
-              disabled={Boolean(loadingPluginId)}
-              onClick={() => handleCatalogInstall(entry)}
-            >
-              {lang('PluginInstall')}
-            </Button>
-          </div>
-          ))}
-        </div>
-        {catalogError && <p className={styles.error}>{catalogError}</p>}
-      </Island>
-
-      <PluginInstallDialog
-        plugin={pendingPlugin}
-        onClose={() => setPendingPlugin(undefined)}
-        onInstalled={refreshInstalled}
-      />
+      <PluginInstallDialog plugin={pendingPlugin} onClose={() => setPendingPlugin(undefined)} onInstalled={refreshInstalled} />
     </div>
   );
 };
@@ -467,5 +426,6 @@ const SettingsPlugins = ({ isActive, onReset, theme }: OwnProps & StateProps) =>
 export default memo(withGlobal<OwnProps>(
   (global): Complete<StateProps> => ({
     theme: selectSharedSettings(global).theme,
+    arePluginsEnabled: selectSharedSettings(global).arePluginsEnabled !== false,
   }),
 )(SettingsPlugins));

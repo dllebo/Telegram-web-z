@@ -3,6 +3,7 @@ import {
 } from '@teact';
 import { addExtraClass, removeExtraClass } from '@teact/teact-dom';
 import { getActions, getGlobal, withGlobal } from '../../global';
+import { selectSharedSettings } from '../../global/selectors/sharedState';
 
 import type { ApiChatFullInfo, ApiMessage, ApiRestrictionReason, ApiThemeSettings, ApiTopic } from '../../api/types';
 import type { OnIntersectPinnedMessage } from './hooks/usePinnedMessage';
@@ -113,6 +114,7 @@ import Transition from '../ui/Transition';
 import ContactGreeting from './ContactGreeting';
 import MessageListAccountInfo from './MessageListAccountInfo';
 import MessageListContent from './MessageListContent';
+import SnowfallEffect from '../common/SnowfallEffect';
 import NoMessages from './NoMessages';
 import RequirementToContactMessage from './RequirementToContactMessage';
 
@@ -188,6 +190,12 @@ type StateProps = {
   actionMessageBg: string;
   canAnimateTheme?: boolean;
   areOwnGradientColorsAnimated?: boolean;
+  shouldForceSnowfall?: boolean;
+  snowfallIntensity?: number;
+  snowfallCount?: number;
+  snowfallSpeed?: number;
+  snowfallSize?: number;
+  isSnowfallRandomSize?: boolean;
   theme: ThemeKey;
 };
 
@@ -312,6 +320,12 @@ const MessageList = ({
   actionMessageBg,
   canAnimateTheme,
   areOwnGradientColorsAnimated,
+  shouldForceSnowfall,
+  snowfallIntensity = 65,
+  snowfallCount = 90,
+  snowfallSpeed = 100,
+  snowfallSize = 100,
+  isSnowfallRandomSize = true,
   theme,
   isQuickPreview,
   onIntersectPinnedMessage,
@@ -1505,6 +1519,10 @@ const MessageList = ({
       onWheel={handleWheel}
       onMouseDown={preventMessageInputBlur}
     >
+      {isActive && type === 'thread' && shouldForceSnowfall && (
+        <SnowfallEffect intensity={snowfallIntensity} count={snowfallCount} speed={snowfallSpeed}
+          size={snowfallSize} randomSize={isSnowfallRandomSize} />
+      )}
       {renderContent()}
     </Transition>
   );
@@ -1633,6 +1651,12 @@ export default memo(withGlobal<OwnProps>(
       actionMessageBg: selectActionMessageBg(global, chatId),
       canAnimateTheme: selectCanAnimateInterface(global),
       areOwnGradientColorsAnimated: selectChatThemeSettings(global, chatId)?.areOutgoingColorsAnimated,
+      shouldForceSnowfall: Boolean(selectSharedSettings(global).shouldForceSnowfall),
+      snowfallIntensity: selectSharedSettings(global).snowfallIntensity ?? 65,
+      snowfallCount: selectSharedSettings(global).snowfallCount ?? 90,
+      snowfallSpeed: selectSharedSettings(global).snowfallSpeed ?? 100,
+      snowfallSize: selectSharedSettings(global).snowfallSize ?? 100,
+      isSnowfallRandomSize: selectSharedSettings(global).isSnowfallRandomSize ?? true,
       theme: selectTheme(global),
     };
   },

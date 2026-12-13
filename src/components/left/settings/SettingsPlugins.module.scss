@@ -193,3 +193,7 @@
     padding-left: 0;
   }
 }
+
+.subTabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; margin:0 0 .85rem; min-width:0; }
+.subTab,.subTabActive { min-width:0; min-height:2.65rem; padding:.55rem .75rem; border:1px solid var(--color-borders,rgba(127,127,127,.2)); border-radius:.8rem; background:var(--color-background-secondary,rgba(127,127,127,.08)); color:var(--color-text-secondary,#888); font:inherit; font-weight:600; cursor:pointer; }
+.subTabActive { border-color:var(--color-primary,#3390ec); background:var(--color-primary,#3390ec); color:#fff; }
