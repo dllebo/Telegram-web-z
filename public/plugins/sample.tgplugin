@@ -9,5 +9,5 @@
     "author": "Telegram Web Z",
     "icon": "🧩"
   },
-  "source": "const card = document.createElement('main');\ncard.innerHTML = '<h2>Plugin is running</h2><p>This panel is rendered inside an isolated sandbox. It cannot access Telegram Web Z, your chats, or network requests.</p><button id="hello">Test interaction</button><p id="status" aria-live="polite">Ready</p>';\ncard.style.cssText = 'max-width: 560px; margin: 0 auto; padding: 18px; border-radius: 16px; background: #20232b; color: #f5f6fa;';\ndocument.body.appendChild(card);\ndocument.getElementById('hello').addEventListener('click', () => { document.getElementById('status').textContent = 'The sandboxed plugin responded.'; });"
+  "source": "const card = document.createElement('main');\ncard.innerHTML = '<h2>Plugin is running</h2><p>This panel is rendered inside the isolated sandbox. It cannot access Telegram Web Z, your chats, or network requests.</p><button id=\"hello\">Test interaction</button><p id=\"status\" aria-live=\"polite\">Ready</p>';\ncard.style.cssText = 'max-width: 560px; margin: 0 auto; padding: 18px; border-radius: 16px; background: #20232b; color: #f5f6fa;';\ndocument.body.appendChild(card);\ndocument.getElementById('hello').addEventListener('click', () => { document.getElementById('status').textContent = 'The sandboxed plugin responded.'; });"
 }
