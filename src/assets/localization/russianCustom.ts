@@ -64,6 +64,10 @@ const russianCustomStrings: Partial<Record<LangKey, string>> = {
   PluginActionNeedsTap: 'Команда не выполнена. Нажмите кнопку непосредственно внутри открытого плагина и попробуйте ещё раз.',
   PluginActionRejected: 'Приложение не распознало эту команду плагина.',
   PluginThemeCommandSent: 'Запрос на смену темы передан приложению. Если тема не изменилась, проверьте разрешение плагина.',
+  PluginPermUiNavigate: 'Открытие разделов приложения',
+  PluginPermUiNavigateDesc: 'Открывать ограниченный набор разрешённых разделов настроек. Защищённые экраны и произвольные внутренние маршруты недоступны.',
+  PluginNavigationDenied: 'Для этого действия плагину нужно разрешение «Открытие разделов приложения». Сначала выдайте его в настройках плагина.',
+  PluginNavigationRequested: 'Открываю выбранный раздел приложения.',
 };
 
 export default russianCustomStrings;
