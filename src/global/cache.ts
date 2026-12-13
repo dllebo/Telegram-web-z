@@ -664,17 +664,20 @@ function mergeDeletedMessageArchives(
     (merged[chatId] || []).forEach((record) => recordsById.set(record.message.id, record));
     records.forEach((record) => recordsById.set(record.message.id, record));
     merged[chatId] = Array.from(recordsById.values())
-      .sort((a, b) => a.deletedAt - b.deletedAt)
-      .slice(-100);
+      .sort((a, b) => a.deletedAt - b.deletedAt);
   });
 
   return merged;
 }
 
 function persistDeletedMessagesArchive(global: GlobalState) {
-  return MAIN_IDB_STORE.set(
+  const incomingArchive = reduceMessages(global).deletedByChatId;
+
+  // Merge inside one IndexedDB read/write transaction instead of replacing the
+  // full snapshot. This prevents a slower, older write from erasing newer entries.
+  return MAIN_IDB_STORE.update<GlobalState['messages']['deletedByChatId']>(
     DELETED_MESSAGES_ARCHIVE_CACHE_KEY,
-    reduceMessages(global).deletedByChatId,
+    (storedArchive) => mergeDeletedMessageArchives(storedArchive || {}, incomingArchive),
   );
 }
 
