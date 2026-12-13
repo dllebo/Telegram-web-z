@@ -440,6 +440,27 @@ const widgetHandlers = new Map<string, Function[]>(WIDGET_EVENTS.map((t) => [t, 
 const themeCallbacks: Function[] = [];
 const pluginThemeCallbacks: ((theme: 'light' | 'dark') => void)[] = [];
 
+type PendingPluginCall = {
+  resolve: (value: unknown) => void;
+  reject: (reason: Error) => void;
+};
+const pendingPluginCalls = new Map<number, PendingPluginCall>();
+let nextPluginRequestId = 1;
+
+export function resolvePluginResult(value: unknown) {
+  if (!value || typeof value !== 'object') return;
+  const { requestId, result, error } = value as Record<string, unknown>;
+  if (!Number.isInteger(requestId)) return;
+  const pending = pendingPluginCalls.get(requestId as number);
+  if (!pending) return;
+  pendingPluginCalls.delete(requestId as number);
+  if (typeof error === 'string' && error) {
+    pending.reject(new Error(error.slice(0, 512)));
+  } else {
+    pending.resolve(result);
+  }
+}
+
 function fireWidgetEvent(type: string) {
   for (const cb of [...widgetHandlers.get(type)!]) { try { cb.call(G.TelegramWidget); } catch (e) { reportError(e); } }
 }
@@ -609,6 +630,19 @@ export function configureWidget(config: Record<string, unknown>) {
           throw new TypeError('TelegramWebZ.openSettings: unsupported settings section');
         }
         host('plugin', JSON.stringify(['ui.openSettings', [screen]]));
+      };
+    }
+
+    if (permissions.messagesRead === true) {
+      api.getRecentMessages = (limit: unknown = 10) => {
+        if (!Number.isInteger(limit) || (limit as number) < 1 || (limit as number) > 30) {
+          throw new RangeError('TelegramWebZ.getRecentMessages: limit must be an integer from 1 to 30');
+        }
+        const requestId = nextPluginRequestId++;
+        return new Promise((resolve, reject) => {
+          pendingPluginCalls.set(requestId, { resolve, reject });
+          host('plugin', JSON.stringify(['messages.getRecent', [limit], requestId]));
+        });
       };
     }
 
