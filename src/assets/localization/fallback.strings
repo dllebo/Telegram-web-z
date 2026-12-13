@@ -4673,3 +4673,21 @@
 "DeletedMessageAttachment" = "Media or attachment";
 "DeletedMessagesEmpty" = "No deleted messages saved yet.";
 "ClearDeletedMessages" = "Clear archive";
+
+"SettingsPlugins" = "Plugins";
+"SettingsPluginsDesc" = "Install and manage plugins stored locally in this app.";
+"PluginsInstalled" = "Installed plugins";
+"PluginsCatalog" = "Plugin catalog";
+"PluginsEmpty" = "No plugins installed yet.";
+"PluginCatalogEmpty" = "No compatible plugins are available in the catalog yet.";
+"PluginCatalogLoadFailed" = "Could not load the plugin catalog.";
+"PluginCatalogLoading" = "Loading plugin catalog...";
+"PluginInstallTitle" = "Install plugin";
+"PluginInstallQuestion" = "Do you want to install this plugin?";
+"PluginInstall" = "Install";
+"PluginInstallFailed" = "Could not save this plugin. Check available browser storage.";
+"PluginEnableAfterInstall" = "Enable immediately after installation";
+"PluginEnabled" = "Enabled";
+"PluginOpen" = "Open";
+"PluginClose" = "Close";
+"PluginRemove" = "Remove";
