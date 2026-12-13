@@ -549,6 +549,7 @@ let chatType: ChatType | null = null;
 let viewer: Readonly<WidgetUser> | null = null;
 /** The client has the wallet for this user and the widget may ask the bot (docs/sdk-v1.md §2.18). */
 let walletAvailable = false;
+const PLUGIN_SETTINGS_SCREENS = new Set(['general', 'privacy', 'notifications', 'storage', 'language', 'plugins', 'performance']);
 
 /**
  * The glue's context at boot (already decided there from the server's flags: a copy never has chatData, and has no
@@ -599,6 +600,15 @@ export function configureWidget(config: Record<string, unknown>) {
           throw new TypeError("TelegramWebZ.setTheme: theme must be 'light' or 'dark'");
         }
         host('plugin', JSON.stringify(['ui.setTheme', [theme]]));
+      };
+    }
+
+    if (permissions.uiNavigate === true) {
+      api.openSettings = (screen: unknown) => {
+        if (typeof screen !== 'string' || !PLUGIN_SETTINGS_SCREENS.has(screen)) {
+          throw new TypeError('TelegramWebZ.openSettings: unsupported settings section');
+        }
+        host('plugin', JSON.stringify(['ui.openSettings', [screen]]));
       };
     }
 
