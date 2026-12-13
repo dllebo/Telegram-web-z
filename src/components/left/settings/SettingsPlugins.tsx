@@ -1,11 +1,17 @@
-import { memo, useEffect, useState } from '../../../lib/teact/teact';
+import { memo, useEffect, useRef, useState } from '../../../lib/teact/teact';
 
 import type { PluginPackage } from '../../../util/plugins';
 import type { InstalledPlugin } from '../../../util/plugins';
 
 import {
-  buildPluginSandboxDocument, getInstalledPlugins, parsePluginPackage, removePlugin, setPluginEnabled,
+  getInstalledPlugins, parsePluginPackage, removePlugin, setPluginEnabled,
 } from '../../../util/plugins';
+
+import { getGlobal } from '../../../global';
+import { forceMutation } from '../../../lib/fasterdom/fasterdom';
+import type { WidgetHost } from '../../../lib/widget-sandbox';
+import { selectSharedSettings } from '../../../global/selectors/sharedState';
+import loadWidgetSandbox from '../../../util/loadWidgetSandbox';
 
 import useHistoryBack from '../../../hooks/useHistoryBack';
 import useLang from '../../../hooks/useLang';
@@ -41,6 +47,64 @@ function renderPluginIcon(icon?: string) {
     <img src={icon} alt="" className={styles.icon} />
   ) : (
     <span className={styles.iconFallback}>{icon || '🧩'}</span>
+  );
+}
+
+function PluginRuntime({ plugin }: { plugin: PluginPackage }) {
+  const lang = useLang();
+  const mountRef = useRef<HTMLDivElement>();
+  const hostRef = useRef<WidgetHost>();
+  const [height, setHeight] = useState(160);
+  const [runtimeError, setRuntimeError] = useState<string>();
+
+  useEffect(() => {
+    let isCancelled = false;
+
+    async function startPlugin() {
+      try {
+        const { WidgetHost: Runtime } = await loadWidgetSandbox();
+        if (isCancelled || !mountRef.current) return;
+
+        // Script tags are parsed by the existing QuickJS widget sandbox, never by
+        // the page's JavaScript engine. Escape closing tags before HTML parsing.
+        const safeSource = plugin.source.replace(/<\\/script/gi, '<\\\\/script');
+        const html = `<div id="plugin-root"></div><script>${safeSource}</script>`;
+        let host: WidgetHost;
+        forceMutation(() => {
+          host = new Runtime(mountRef.current!, html, {
+            theme: selectSharedSettings(getGlobal()).theme,
+            locale: lang.code,
+            features: ['webAnimations'],
+            context: { preview: false, canQuery: false },
+            visible: true,
+            onResize: (nextHeight) => setHeight(Math.min(600, Math.max(50, nextHeight))),
+            onError: (message) => setRuntimeError(message),
+            onDead: (reason) => setRuntimeError(reason),
+            onLoaded: () => setRuntimeError(undefined),
+          });
+          host.element.setAttribute('role', 'region');
+          host.element.setAttribute('aria-label', plugin.manifest.name);
+        }, mountRef.current);
+        hostRef.current = host!;
+      } catch {
+        if (!isCancelled) setRuntimeError(lang('PluginRuntimeFailed'));
+      }
+    }
+
+    void startPlugin();
+
+    return () => {
+      isCancelled = true;
+      hostRef.current?.destroy();
+      hostRef.current = undefined;
+    };
+  }, [plugin.manifest.id, plugin.source, lang.code]);
+
+  return (
+    <div className={styles.pluginRuntime} style={`--plugin-height: ${height}px`}>
+      <div ref={mountRef} className={styles.pluginRuntimeMount} />
+      {runtimeError && <p className={styles.error}>{lang('PluginRuntimeFailed')}</p>}
+    </div>
   );
 }
 
@@ -186,15 +250,7 @@ const SettingsPlugins = ({ isActive, onReset }: OwnProps) => {
         <>
           <IslandTitle>{activePlugin.package.manifest.name}</IslandTitle>
           <Island>
-            <div className={styles.pluginFrameWrap}>
-              <iframe
-                title={activePlugin.package.manifest.name}
-                className={styles.pluginFrame}
-                sandbox="allow-scripts"
-                referrerPolicy="no-referrer"
-                srcDoc={buildPluginSandboxDocument(activePlugin.package.source)}
-              />
-            </div>
+            <PluginRuntime plugin={activePlugin.package} />
             <Button isText color="secondary" onClick={() => setActivePluginId(undefined)}>
               {lang('PluginClose')}
             </Button>
