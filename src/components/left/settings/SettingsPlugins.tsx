@@ -65,7 +65,8 @@ function PluginRuntime({ plugin }: { plugin: PluginPackage }) {
     async function startPlugin() {
       try {
         const { WidgetHost: Runtime } = await loadWidgetSandbox();
-        if (isCancelled || !mountRef.current) return;
+        const mount = mountRef.current;
+        if (isCancelled || !mount) return;
 
         // Script tags are parsed by the existing QuickJS widget sandbox, never by
         // the page's JavaScript engine. Escape closing tags before HTML parsing.
@@ -73,7 +74,7 @@ function PluginRuntime({ plugin }: { plugin: PluginPackage }) {
         const html = `<div id="plugin-root"></div><script>${safeSource}</script>`;
         let host: WidgetHost;
         forceMutation(() => {
-          host = new Runtime(mountRef.current!, html, {
+          host = new Runtime(mount, html, {
             theme: selectSharedSettings(getGlobal()).theme,
             locale: lang.code,
             features: ['webAnimations'],
@@ -87,7 +88,7 @@ function PluginRuntime({ plugin }: { plugin: PluginPackage }) {
           });
           host.element.setAttribute('role', 'region');
           host.element.setAttribute('aria-label', plugin.manifest.name);
-        }, mountRef.current);
+        }, mount);
         hostRef.current = host!;
       } catch {
         if (!isCancelled) setRuntimeError(lang('PluginRuntimeFailed'));
