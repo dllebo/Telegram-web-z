@@ -3569,6 +3569,9 @@ export interface LangPair {
   'PluginFileInvalid': undefined;
   'PluginRuntimeFailed': undefined;
   'PluginSafetyNote': undefined;
+  'PluginActionNeedsTap': undefined;
+  'PluginActionRejected': undefined;
+  'PluginThemeCommandSent': undefined;
 }
 
 export interface LangPairWithVariables<V = LangVariable> {
