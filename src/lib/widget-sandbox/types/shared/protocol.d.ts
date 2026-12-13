@@ -475,6 +475,11 @@ export interface SandboxConfig {
      * `canvasWords`: canvas commands as a word stream through `__hostCanvas`.
      */
     features?: string[];
+    /** App-owned plugin capabilities, copied into the sandbox only when explicitly granted. */
+    pluginPermissions?: {
+        uiRead?: boolean;
+        uiModify?: boolean;
+    };
     /**
      * `strict` (default): privileged bridge calls need a user gesture, text values are capped at
      * 64 KB and visible text is budgeted. `compat`: the behaviour hosts had before that hardening,
