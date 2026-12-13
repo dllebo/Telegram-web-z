@@ -1,6 +1,6 @@
 const PLUGIN_STORAGE_KEY = 'telegram-web-z:plugins:v1';
-const MAX_PACKAGE_BYTES = 256 * 1024;
-const MAX_SOURCE_LENGTH = 160 * 1024;
+const MAX_PACKAGE_BYTES = 64 * 1024;
+const MAX_SOURCE_LENGTH = 28 * 1024;
 const PLUGIN_FORMAT = 'telegram-web-z-plugin';
 
 export interface PluginManifest {
@@ -35,7 +35,7 @@ function isSafeIcon(value: unknown): value is string {
 
 export function parsePluginPackage(raw: string): PluginPackage {
   if (new TextEncoder().encode(raw).byteLength > MAX_PACKAGE_BYTES) {
-    throw new Error('The plugin package is larger than 256 KB.');
+    throw new Error('The plugin package is larger than 64 KB.');
   }
 
   let value: any;
@@ -68,7 +68,7 @@ export function parsePluginPackage(raw: string): PluginPackage {
   }
 
   if (typeof value.source !== 'string' || !value.source.trim() || value.source.length > MAX_SOURCE_LENGTH) {
-    throw new Error('The plugin must contain JavaScript source code under 160 KB.');
+    throw new Error('The plugin must contain JavaScript source code under 28 KB.');
   }
 
   return {
