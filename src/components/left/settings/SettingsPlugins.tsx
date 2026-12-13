@@ -2,12 +2,13 @@ import { memo, useEffect, useRef, useState } from '../../../lib/teact/teact';
 
 import type { PluginPackage, PluginPermission } from '../../../util/plugins';
 import type { InstalledPlugin } from '../../../util/plugins';
+import type { ThemeKey } from '../../../types';
 
 import {
   getInstalledPlugins, hasPluginPermission, parsePluginPackage, removePlugin, setPluginEnabled, setPluginPermissions,
 } from '../../../util/plugins';
 
-import { getActions, getGlobal } from '../../../global';
+import { getActions, getGlobal, withGlobal } from '../../../global';
 import { forceMutation } from '../../../lib/fasterdom/fasterdom';
 import type { WidgetHost } from '../../../lib/widget-sandbox';
 import { selectSharedSettings } from '../../../global/selectors/sharedState';
@@ -51,7 +52,9 @@ function renderPluginIcon(icon?: string) {
   );
 }
 
-function PluginRuntime({ plugin }: { plugin: PluginPackage }) {
+function PluginRuntime({
+  plugin, grantedPermissions, theme,
+}: { plugin: PluginPackage; grantedPermissions: PluginPermission[]; theme: ThemeKey }) {
   const { setSharedSettingOption } = getActions();
   const lang = useLang();
   const mountRef = useRef<HTMLDivElement>();
@@ -60,7 +63,8 @@ function PluginRuntime({ plugin }: { plugin: PluginPackage }) {
   const [runtimeError, setRuntimeError] = useState<string>();
   const [pluginNotice, setPluginNotice] = useState<string>();
 
-  const canModifyUi = hasPluginPermission(plugin.manifest.id, 'ui.modify');
+  const canReadUi = grantedPermissions.includes('ui.read');
+  const canModifyUi = grantedPermissions.includes('ui.modify');
 
   useEffect(() => {
     let isCancelled = false;
@@ -82,6 +86,7 @@ function PluginRuntime({ plugin }: { plugin: PluginPackage }) {
         forceMutation(() => {
           host = new Runtime(mount, html, {
             theme: selectSharedSettings(getGlobal()).theme,
+            pluginPermissions: { uiRead: canReadUi, uiModify: canModifyUi },
             locale: lang.code,
             features: ['webAnimations', 'telegramWebZ'],
             context: { preview: false, canQuery: false },
@@ -130,7 +135,11 @@ function PluginRuntime({ plugin }: { plugin: PluginPackage }) {
       hostRef.current?.destroy();
       hostRef.current = undefined;
     };
-  }, [plugin.manifest.id, plugin.source, lang.code]);
+  }, [plugin.manifest.id, plugin.source, lang.code, canReadUi, canModifyUi]);
+
+  useEffect(() => {
+    hostRef.current?.setTheme(theme);
+  }, [theme]);
 
   return (
     <>
@@ -146,7 +155,9 @@ function PluginRuntime({ plugin }: { plugin: PluginPackage }) {
   );
 }
 
-const SettingsPlugins = ({ isActive, onReset }: OwnProps) => {
+type StateProps = { theme: ThemeKey };
+
+const SettingsPlugins = ({ isActive, onReset, theme }: OwnProps & StateProps) => {
   const lang = useLang();
   const [installed, setInstalled] = useState<InstalledPlugin[]>([]);
   const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
@@ -327,7 +338,11 @@ const SettingsPlugins = ({ isActive, onReset }: OwnProps) => {
         <>
           <IslandTitle>{activePlugin.package.manifest.name}</IslandTitle>
           <Island>
-            <PluginRuntime plugin={activePlugin.package} />
+            <PluginRuntime
+              plugin={activePlugin.package}
+              grantedPermissions={activePlugin.grantedPermissions}
+              theme={theme}
+            />
             <Button isText color="secondary" onClick={() => setActivePluginId(undefined)}>
               {lang('PluginClose')}
             </Button>
@@ -378,4 +393,8 @@ const SettingsPlugins = ({ isActive, onReset }: OwnProps) => {
   );
 };
 
-export default memo(SettingsPlugins);
+export default memo(withGlobal<OwnProps>(
+  (global): Complete<StateProps> => ({
+    theme: selectSharedSettings(global).theme,
+  }),
+)(SettingsPlugins));
