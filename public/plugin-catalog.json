@@ -3,9 +3,9 @@
   "plugins": [
     {
       "id": "sample.hello",
-      "name": "Sandbox example",
-      "version": "1.0.0",
-      "description": "A small demo that shows how a plugin panel is isolated from Telegram Web Z.",
+      "name": "Демо: смена темы",
+      "version": "1.1.0",
+      "description": "Проверяет работу плагина и команду смены темы. Для её выполнения нужно выдать разрешение на изменение внешнего вида.",
       "author": "Telegram Web Z",
       "icon": "🧩",
       "packageUrl": "plugins/sample.tgplugin"
