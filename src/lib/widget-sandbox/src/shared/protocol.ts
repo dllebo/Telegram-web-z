@@ -332,7 +332,9 @@ export type HostToWorker =
   | { type: 'safeArea'; inset: ContentSafeArea }
   | { type: 'visibility'; visible: boolean }
   /** Into the widget (the shim's `bridge` dispatch): the bot's data changed, or the answer to a request. */
-  | { type: 'bridge'; event: BridgeEvent };
+  | { type: 'bridge'; event: BridgeEvent }
+  /** Result of an app-plugin RPC. Only host-validated, permission-gated data is returned. */
+  | { type: 'pluginResult'; requestId: number; result?: unknown; error?: string };
 
 /** The bot's two strings as the widget sees them (checked: null for none, at most 1024 bytes each). */
 export interface WidgetDataState { chatData: string | null; publicData: string | null }
@@ -374,7 +376,7 @@ export type WorkerToHost =
   | { type: 'diag'; kind: string; detail: string }
   | { type: 'bridge'; method: string; args: unknown; gesture?: number }
   /** App-only plugin command; the owning WidgetHost validates it again. */
-  | { type: 'pluginCall'; method: string; args: unknown; gesture?: number }
+  | { type: 'pluginCall'; method: string; args: unknown; requestId?: number; gesture?: number }
   /** The areas of Web Storage a task changed, in full (`__host('storage', …)`, docs/sdk-v1.md §3.2). */
   | { type: 'storage'; commit: unknown }
   // Messages produced by the trusted worker glue:
