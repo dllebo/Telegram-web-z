@@ -25,6 +25,11 @@ export interface BubbleGesture {
 export interface WidgetHostOptions {
     /** The chat's theme (docs/sdk-v1.md §2.3, §2.4); a plain colour scheme is still accepted. */
     theme: 'light' | 'dark' | WidgetTheme;
+    /** Explicit app-plugin capabilities granted to this plugin; never populated for ordinary bot widgets. */
+    pluginPermissions?: {
+        uiRead?: boolean;
+        uiModify?: boolean;
+    };
     /** The client's UI language, BCP 47 (`navigator.language`, the Intl default); `en-US` when absent or malformed. */
     locale?: string;
     /**
