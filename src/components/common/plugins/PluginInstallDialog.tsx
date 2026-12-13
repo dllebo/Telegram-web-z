@@ -17,12 +17,12 @@ type OwnProps = {
 
 const PluginInstallDialog = ({ plugin, onClose, onInstalled }: OwnProps) => {
   const lang = useLang();
-  const [enableImmediately, setEnableImmediately] = useState(true);
+  const [enableImmediately, setEnableImmediately] = useState(false);
   const [isInstalling, setIsInstalling] = useState(false);
   const [error, setError] = useState<string>();
 
   useEffect(() => {
-    setEnableImmediately(true);
+    setEnableImmediately(false);
     setError(undefined);
   }, [plugin?.manifest.id]);
 
