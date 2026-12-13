@@ -3549,6 +3549,26 @@ export interface LangPair {
   'PluginPermAccountSettings': undefined;
   'PluginPermAccountSettingsDesc': undefined;
   'PluginPermissionDenied': undefined;
+  'SettingsPlugins': undefined;
+  'SettingsPluginsDesc': undefined;
+  'PluginsInstalled': undefined;
+  'PluginsCatalog': undefined;
+  'PluginsEmpty': undefined;
+  'PluginCatalogEmpty': undefined;
+  'PluginCatalogLoadFailed': undefined;
+  'PluginCatalogLoading': undefined;
+  'PluginInstallTitle': undefined;
+  'PluginInstallQuestion': undefined;
+  'PluginInstall': undefined;
+  'PluginInstallFailed': undefined;
+  'PluginEnableAfterInstall': undefined;
+  'PluginEnabled': undefined;
+  'PluginOpen': undefined;
+  'PluginClose': undefined;
+  'PluginRemove': undefined;
+  'PluginFileInvalid': undefined;
+  'PluginRuntimeFailed': undefined;
+  'PluginSafetyNote': undefined;
 }
 
 export interface LangPairWithVariables<V = LangVariable> {
