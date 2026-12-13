@@ -242,7 +242,8 @@ const SettingsPlugins = ({ isActive, onReset }: OwnProps) => {
     <div className="settings-content custom-scroll">
       <IslandTitle>{lang('PluginsInstalled')}</IslandTitle>
       <Island>
-        {installed.length ? installed.map(({ package: plugin, enabled, grantedPermissions }) => (
+        <div className={styles.pluginList}>
+          {installed.length ? installed.map(({ package: plugin, enabled, grantedPermissions }) => (
           <div key={plugin.manifest.id}>
             <div className={styles.pluginRow}>
               <div className={styles.pluginIdentity}>
@@ -304,6 +305,7 @@ const SettingsPlugins = ({ isActive, onReset }: OwnProps) => {
         )) : (
           <IslandDescription>{lang('PluginsEmpty')}</IslandDescription>
         )}
+        </div>
       </Island>
 
       {isActive !== false && activePlugin && activePlugin.enabled && (
@@ -325,7 +327,8 @@ const SettingsPlugins = ({ isActive, onReset }: OwnProps) => {
         {!isCatalogLoading && !availableCatalog.length && (
           <IslandDescription>{lang('PluginCatalogEmpty')}</IslandDescription>
         )}
-        {availableCatalog.map((entry) => (
+        <div className={styles.pluginList}>
+          {availableCatalog.map((entry) => (
           <div className={styles.catalogRow} key={entry.id}>
             <div className={styles.pluginIdentity}>
               {renderPluginIcon(entry.icon)}
@@ -346,7 +349,8 @@ const SettingsPlugins = ({ isActive, onReset }: OwnProps) => {
               {lang('PluginInstall')}
             </Button>
           </div>
-        ))}
+          ))}
+        </div>
         {catalogError && <p className={styles.error}>{catalogError}</p>}
       </Island>
 
