@@ -30,6 +30,22 @@ Example:
 - The current API is intentionally UI-only: a plugin can build its own panel, but cannot read chats, send messages, change account settings or modify the application interface.
 - Installed packages and enabled states are stored locally in this browser profile. They are not synced to Telegram or other devices.
 
+## Permission model
+
+A package may declare an optional `manifest.permissions` array. Supported permission IDs are:
+
+- `ui.read`, `ui.modify`
+- `messages.read`, `messages.send`, `messages.delete`
+- `chats.read`, `chats.manage`, `chats.delete`
+- `channels.manage`, `channels.delete`
+- `account.read`, `account.settings`
+
+Every requested permission is unchecked by default. The user can grant selected permissions during installation and later revoke or restore them in Settings → Plugins. Grants are stored locally with the installed package. Older installed packages are migrated with no granted permissions.
+
+The host-side helpers `hasPluginPermission` and `requirePluginPermission` are the permission gate for future Plugin API handlers. A handler must check its permission before dispatching an operation. Irreversible operations must also request a separate confirmation at the time of the operation, and Telegram's server-side account rights remain authoritative.
+
+**Current limitation:** this change adds the permission manifest, grant storage and user controls. The QuickJS widget sandbox still exposes no Telegram chat or account actions, and these grants are not passed into plugin JavaScript yet. The next API layer will add narrowly scoped methods one group at a time; it will not expose the app's internal objects, session credentials, login codes or passwords.
+
 ## In-app catalog
 
 The catalog is served from `public/plugin-catalog.json`. Each entry includes display metadata and a same-origin `packageUrl`. The catalog metadata is for discovery only; the package manifest is validated again before installation.

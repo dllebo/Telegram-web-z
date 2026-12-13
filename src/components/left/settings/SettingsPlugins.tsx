@@ -1,10 +1,10 @@
 import { memo, useEffect, useRef, useState } from '../../../lib/teact/teact';
 
-import type { PluginPackage } from '../../../util/plugins';
+import type { PluginPackage, PluginPermission } from '../../../util/plugins';
 import type { InstalledPlugin } from '../../../util/plugins';
 
 import {
-  getInstalledPlugins, parsePluginPackage, removePlugin, setPluginEnabled,
+  getInstalledPlugins, parsePluginPackage, removePlugin, setPluginEnabled, setPluginPermissions,
 } from '../../../util/plugins';
 
 import { getGlobal } from '../../../global';
@@ -20,6 +20,7 @@ import Island, { IslandDescription, IslandTitle } from '../../gili/layout/Island
 import Button from '../../ui/Button';
 import Checkbox from '../../ui/Checkbox';
 import PluginInstallDialog from '../../common/plugins/PluginInstallDialog';
+import PluginPermissionList from '../../common/plugins/PluginPermissionList';
 
 import styles from './SettingsPlugins.module.scss';
 
@@ -121,6 +122,7 @@ const SettingsPlugins = ({ isActive, onReset }: OwnProps) => {
   const [loadingPluginId, setLoadingPluginId] = useState<string>();
   const [pendingPlugin, setPendingPlugin] = useState<PluginPackage>();
   const [activePluginId, setActivePluginId] = useState<string>();
+  const [managingPermissionsPluginId, setManagingPermissionsPluginId] = useState<string>();
 
   const refreshInstalled = () => setInstalled(getInstalledPlugins());
 
@@ -195,10 +197,23 @@ const SettingsPlugins = ({ isActive, onReset }: OwnProps) => {
     if (!enabled && activePluginId === pluginId) setActivePluginId(undefined);
   };
 
+  const handlePermissionChange = (pluginId: string, permission: PluginPermission, isGranted: boolean) => {
+    const currentPlugin = installed.find((item) => item.package.manifest.id === pluginId);
+    if (!currentPlugin) return;
+
+    const grantedPermissions = isGranted
+      ? [...currentPlugin.grantedPermissions.filter((item) => item !== permission), permission]
+      : currentPlugin.grantedPermissions.filter((item) => item !== permission);
+
+    setPluginPermissions(pluginId, grantedPermissions);
+    refreshInstalled();
+  };
+
   const handleRemovePlugin = (pluginId: string) => {
     removePlugin(pluginId);
     refreshInstalled();
     if (activePluginId === pluginId) setActivePluginId(undefined);
+    if (managingPermissionsPluginId === pluginId) setManagingPermissionsPluginId(undefined);
   };
 
   const activePlugin = installed.find((item) => item.package.manifest.id === activePluginId);
@@ -209,41 +224,64 @@ const SettingsPlugins = ({ isActive, onReset }: OwnProps) => {
     <div className="settings-content custom-scroll">
       <IslandTitle>{lang('PluginsInstalled')}</IslandTitle>
       <Island>
-        {installed.length ? installed.map(({ package: plugin, enabled }) => (
-          <div className={styles.pluginRow} key={plugin.manifest.id}>
-            <div className={styles.pluginIdentity}>
-              {renderPluginIcon(plugin.manifest.icon)}
-              <div className={styles.pluginDetails}>
-                <strong>{plugin.manifest.name}</strong>
-                <span>{plugin.manifest.version}{plugin.manifest.author ? ` · ${plugin.manifest.author}` : ''}</span>
-                <p>{plugin.manifest.description}</p>
+        {installed.length ? installed.map(({ package: plugin, enabled, grantedPermissions }) => (
+          <div key={plugin.manifest.id}>
+            <div className={styles.pluginRow}>
+              <div className={styles.pluginIdentity}>
+                {renderPluginIcon(plugin.manifest.icon)}
+                <div className={styles.pluginDetails}>
+                  <strong>{plugin.manifest.name}</strong>
+                  <span>{plugin.manifest.version}{plugin.manifest.author ? ` · ${plugin.manifest.author}` : ''}</span>
+                  <p>{plugin.manifest.description}</p>
+                </div>
               </div>
-            </div>
-            <div className={styles.pluginControls}>
-              <Checkbox
-                label={lang('PluginEnabled')}
-                checked={enabled}
-                onCheck={(value) => handleTogglePlugin(plugin.manifest.id, value)}
-              />
-              {enabled && (
+              <div className={styles.pluginControls}>
+                <Checkbox
+                  label={lang('PluginEnabled')}
+                  checked={enabled}
+                  onCheck={(value) => handleTogglePlugin(plugin.manifest.id, value)}
+                />
+                {enabled && (
+                  <Button
+                    size="smaller"
+                    color="primary"
+                    isText
+                    onClick={() => setActivePluginId(plugin.manifest.id)}
+                  >
+                    {lang('PluginOpen')}
+                  </Button>
+                )}
+                {plugin.manifest.permissions?.length && (
+                  <Button
+                    size="smaller"
+                    color="secondary"
+                    isText
+                    onClick={() => setManagingPermissionsPluginId(
+                      managingPermissionsPluginId === plugin.manifest.id ? undefined : plugin.manifest.id,
+                    )}
+                  >
+                    {lang('PluginManagePermissions')}
+                  </Button>
+                )}
                 <Button
                   size="smaller"
-                  color="primary"
+                  color="danger"
                   isText
-                  onClick={() => setActivePluginId(plugin.manifest.id)}
+                  onClick={() => handleRemovePlugin(plugin.manifest.id)}
                 >
-                  {lang('PluginOpen')}
+                  {lang('PluginRemove')}
                 </Button>
-              )}
-              <Button
-                size="smaller"
-                color="danger"
-                isText
-                onClick={() => handleRemovePlugin(plugin.manifest.id)}
-              >
-                {lang('PluginRemove')}
-              </Button>
+              </div>
             </div>
+            {managingPermissionsPluginId === plugin.manifest.id && (
+              <div className={styles.permissionsPanel}>
+                <PluginPermissionList
+                  requestedPermissions={plugin.manifest.permissions || []}
+                  grantedPermissions={grantedPermissions}
+                  onChange={(permission, isGranted) => handlePermissionChange(plugin.manifest.id, permission, isGranted)}
+                />
+              </div>
+            )}
           </div>
         )) : (
           <IslandDescription>{lang('PluginsEmpty')}</IslandDescription>

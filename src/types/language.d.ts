@@ -3520,6 +3520,34 @@ export interface LangPair {
   'DeletedMessageAttachment': undefined;
   'DeletedMessagesEmpty': undefined;
   'ClearDeletedMessages': undefined;
+  'PluginPermissionsTitle': undefined;
+  'PluginPermissionsNote': undefined;
+  'PluginPermissionsNone': undefined;
+  'PluginManagePermissions': undefined;
+  'PluginPermUiRead': undefined;
+  'PluginPermUiReadDesc': undefined;
+  'PluginPermUiModify': undefined;
+  'PluginPermUiModifyDesc': undefined;
+  'PluginPermMessagesRead': undefined;
+  'PluginPermMessagesReadDesc': undefined;
+  'PluginPermMessagesSend': undefined;
+  'PluginPermMessagesSendDesc': undefined;
+  'PluginPermMessagesDelete': undefined;
+  'PluginPermMessagesDeleteDesc': undefined;
+  'PluginPermChatsRead': undefined;
+  'PluginPermChatsReadDesc': undefined;
+  'PluginPermChatsManage': undefined;
+  'PluginPermChatsManageDesc': undefined;
+  'PluginPermChatsDelete': undefined;
+  'PluginPermChatsDeleteDesc': undefined;
+  'PluginPermChannelsManage': undefined;
+  'PluginPermChannelsManageDesc': undefined;
+  'PluginPermChannelsDelete': undefined;
+  'PluginPermChannelsDeleteDesc': undefined;
+  'PluginPermAccountRead': undefined;
+  'PluginPermAccountReadDesc': undefined;
+  'PluginPermAccountSettings': undefined;
+  'PluginPermAccountSettingsDesc': undefined;
 }
 
 export interface LangPairWithVariables<V = LangVariable> {

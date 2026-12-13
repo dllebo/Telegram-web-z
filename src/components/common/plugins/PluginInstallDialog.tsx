@@ -1,6 +1,6 @@
 import { memo, useEffect, useState } from '../../../lib/teact/teact';
 
-import type { PluginPackage } from '../../../util/plugins';
+import type { PluginPackage, PluginPermission } from '../../../util/plugins';
 
 import { installPlugin } from '../../../util/plugins';
 
@@ -8,6 +8,7 @@ import useLang from '../../../hooks/useLang';
 
 import Checkbox from '../../ui/Checkbox';
 import ConfirmDialog from '../../ui/ConfirmDialog';
+import PluginPermissionList from './PluginPermissionList';
 
 type OwnProps = {
   plugin?: PluginPackage;
@@ -18,13 +19,23 @@ type OwnProps = {
 const PluginInstallDialog = ({ plugin, onClose, onInstalled }: OwnProps) => {
   const lang = useLang();
   const [enableImmediately, setEnableImmediately] = useState(false);
+  const [grantedPermissions, setGrantedPermissions] = useState<PluginPermission[]>([]);
   const [isInstalling, setIsInstalling] = useState(false);
   const [error, setError] = useState<string>();
 
   useEffect(() => {
     setEnableImmediately(false);
+    setGrantedPermissions([]);
     setError(undefined);
   }, [plugin?.manifest.id]);
+
+  const handlePermissionChange = (permission: PluginPermission, isGranted: boolean) => {
+    setGrantedPermissions((current) => (
+      isGranted
+        ? [...current.filter((item) => item !== permission), permission]
+        : current.filter((item) => item !== permission)
+    ));
+  };
 
   const handleInstall = async () => {
     if (!plugin || isInstalling) return;
@@ -32,7 +43,7 @@ const PluginInstallDialog = ({ plugin, onClose, onInstalled }: OwnProps) => {
     setIsInstalling(true);
     setError(undefined);
     try {
-      installPlugin(plugin, enableImmediately);
+      installPlugin(plugin, enableImmediately, grantedPermissions);
       onInstalled?.();
       onClose();
     } catch {
@@ -68,6 +79,11 @@ const PluginInstallDialog = ({ plugin, onClose, onInstalled }: OwnProps) => {
             </div>
           </div>
           <p>{plugin.manifest.description}</p>
+          <PluginPermissionList
+            requestedPermissions={plugin.manifest.permissions || []}
+            grantedPermissions={grantedPermissions}
+            onChange={handlePermissionChange}
+          />
           <p className="text-muted">{lang('PluginSafetyNote')}</p>
           <Checkbox
             label={lang('PluginEnableAfterInstall')}
