@@ -112,7 +112,7 @@ const Document = ({
     canAutoLoad && (!autoLoadFileMaxSizeMb || size <= autoLoadFileMaxSizeMb * BYTES_PER_MB),
   );
 
-  const shouldDownload = Boolean(isDownloading || (isLoadAllowed && wasIntersected));
+  const shouldDownload = !isPluginPackage && Boolean(isDownloading || (isLoadAllowed && wasIntersected));
 
   const documentHash = getDocumentMediaHash(document, 'download');
   const { loadProgress: downloadProgress, mediaData } = useMediaWithLoadProgress(
@@ -195,6 +195,11 @@ const Document = ({
       return;
     }
 
+    if (isPluginPackage) {
+      setIsPluginInstallRequested(true);
+      return;
+    }
+
     if (isDownloading) {
       cancelMediaDownload({ media: document });
       return;
@@ -202,11 +207,6 @@ const Document = ({
 
     if (isTransferring) {
       setIsLoadAllowed(false);
-      return;
-    }
-
-    if (isPluginPackage) {
-      setIsPluginInstallRequested(true);
       return;
     }
 
