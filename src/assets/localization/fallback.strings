@@ -4693,3 +4693,4 @@
 "PluginRemove" = "Remove";
 "PluginFileInvalid" = "This file is not a valid Telegram Web Z plugin package.";
 "PluginRuntimeFailed" = "The plugin could not be started or was stopped by the sandbox.";
+"PluginSafetyNote" = "Only install plugins from sources you trust. Plugins run in an isolated runtime and do not receive access to your chats or account.";
