@@ -23,10 +23,10 @@ Example:
 ## Current runtime
 
 - The manifest ID must contain 2–64 lowercase letters, digits, dots, underscores or hyphens.
-- Package size is limited to 256 KB; JavaScript source is limited to 160 KB.
+- Package size is limited to 64 KB; JavaScript source is limited to 28 KB.
 - An optional icon can be an emoji/text symbol or an embedded PNG, JPEG or WebP data URI. Remote icon URLs are not accepted.
-- Plugin JavaScript runs only after the user installs the package and opens an enabled plugin.
-- Each plugin runs in an opaque-origin iframe with scripts enabled, but without same-origin access, network requests, popups, external frames or access to the Telegram Web Z page.
+- Plugin JavaScript runs in the app's existing QuickJS widget sandbox only after the user installs the package and opens an enabled plugin. It runs in a separate worker; DOM updates are validated before they are drawn.
+- The sandbox exposes no network requests, Telegram account data, chat data, app actions, clipboard or wallet APIs. Plugins cannot access the Telegram Web Z page's DOM or JavaScript context.
 - The current API is intentionally UI-only: a plugin can build its own panel, but cannot read chats, send messages, change account settings or modify the application interface.
 - Installed packages and enabled states are stored locally in this browser profile. They are not synced to Telegram or other devices.
 
