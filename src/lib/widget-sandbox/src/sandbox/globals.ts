@@ -438,6 +438,28 @@ let themeParams: Readonly<ThemeParams> = Object.freeze(completeThemeParams({}, '
 const WIDGET_EVENTS = ['themeChanged', 'activated', 'deactivated', 'chatDataChanged', 'publicDataChanged', 'contentSafeAreaChanged'];
 const widgetHandlers = new Map<string, Function[]>(WIDGET_EVENTS.map((t) => [t, []]));
 const themeCallbacks: Function[] = [];
+const pluginThemeCallbacks: ((theme: 'light' | 'dark') => void)[] = [];
+
+type PendingPluginCall = {
+  resolve: (value: unknown) => void;
+  reject: (reason: Error) => void;
+};
+const pendingPluginCalls = new Map<number, PendingPluginCall>();
+let nextPluginRequestId = 1;
+
+export function resolvePluginResult(value: unknown) {
+  if (!value || typeof value !== 'object') return;
+  const { requestId, result, error } = value as Record<string, unknown>;
+  if (!Number.isInteger(requestId)) return;
+  const pending = pendingPluginCalls.get(requestId as number);
+  if (!pending) return;
+  pendingPluginCalls.delete(requestId as number);
+  if (typeof error === 'string' && error) {
+    pending.reject(new Error(error.slice(0, 512)));
+  } else {
+    pending.resolve(result);
+  }
+}
 
 function fireWidgetEvent(type: string) {
   for (const cb of [...widgetHandlers.get(type)!]) { try { cb.call(G.TelegramWidget); } catch (e) { reportError(e); } }
@@ -458,6 +480,7 @@ export function setTheme(theme: unknown, notify: boolean) {
   if (!notify || !changed) return;
   fireWidgetEvent('themeChanged');
   for (const cb of [...themeCallbacks]) { try { cb(colorScheme); } catch (e) { reportError(e); } }
+  for (const cb of [...pluginThemeCallbacks]) { try { cb(colorScheme); } catch (e) { reportError(e); } }
 }
 
 let contentSafeArea: Readonly<ContentSafeArea> = NO_CONTENT_SAFE_AREA;
@@ -547,6 +570,7 @@ let chatType: ChatType | null = null;
 let viewer: Readonly<WidgetUser> | null = null;
 /** The client has the wallet for this user and the widget may ask the bot (docs/sdk-v1.md §2.18). */
 let walletAvailable = false;
+const PLUGIN_SETTINGS_SCREENS = new Set(['general', 'privacy', 'notifications', 'storage', 'language', 'plugins', 'performance']);
 
 /**
  * The glue's context at boot (already decided there from the server's flags: a copy never has chatData, and has no
@@ -562,6 +586,70 @@ export function configureWidget(config: Record<string, unknown>) {
   const v = checkViewer(config.viewer).viewer;
   viewer = v && Object.freeze(v);
   walletAvailable = config.wallet === true && canQuery;
+
+  if (Array.isArray(config.features) && config.features.includes('telegramWebZ')) {
+    const permissions = typeof config.pluginPermissions === 'object' && config.pluginPermissions !== null
+      ? config.pluginPermissions as Record<string, unknown>
+      : {};
+    const api: Record<string, unknown> = {};
+
+    if (permissions.uiRead === true) {
+      Object.defineProperty(api, 'theme', {
+        enumerable: true,
+        get: () => colorScheme,
+      });
+      api.onThemeChange = (callback: unknown) => {
+        if (typeof callback !== 'function') {
+          throw new TypeError('TelegramWebZ.onThemeChange: expected a callback');
+        }
+        if (pluginThemeCallbacks.length >= MAX_HANDLERS_PER_EVENT) {
+          throw new RangeError(`TelegramWebZ.onThemeChange: maximum ${MAX_HANDLERS_PER_EVENT} listeners reached`);
+        }
+
+        const listener = callback as (theme: 'light' | 'dark') => void;
+        pluginThemeCallbacks.push(listener);
+        return () => {
+          const index = pluginThemeCallbacks.indexOf(listener);
+          if (index >= 0) pluginThemeCallbacks.splice(index, 1);
+        };
+      };
+    }
+
+    if (permissions.uiModify === true) {
+      api.setTheme = (theme: unknown) => {
+        if (theme !== 'light' && theme !== 'dark') {
+          throw new TypeError("TelegramWebZ.setTheme: theme must be 'light' or 'dark'");
+        }
+        host('plugin', JSON.stringify(['ui.setTheme', [theme]]));
+      };
+    }
+
+    if (permissions.uiNavigate === true) {
+      api.openSettings = (screen: unknown) => {
+        if (typeof screen !== 'string' || !PLUGIN_SETTINGS_SCREENS.has(screen)) {
+          throw new TypeError('TelegramWebZ.openSettings: unsupported settings section');
+        }
+        host('plugin', JSON.stringify(['ui.openSettings', [screen]]));
+      };
+    }
+
+    if (permissions.messagesRead === true) {
+      api.getRecentMessages = (limit: unknown = 10) => {
+        if (!Number.isInteger(limit) || (limit as number) < 1 || (limit as number) > 30) {
+          throw new RangeError('TelegramWebZ.getRecentMessages: limit must be an integer from 1 to 30');
+        }
+        const requestId = nextPluginRequestId++;
+        return new Promise((resolve, reject) => {
+          pendingPluginCalls.set(requestId, { resolve, reject });
+          host('plugin', JSON.stringify(['messages.getRecent', [limit], requestId]));
+        });
+      };
+    }
+
+    G.TelegramWebZ = Object.freeze(api);
+  } else {
+    delete G.TelegramWebZ;
+  }
 }
 
 /** The client's `setData`: the full state of both strings; `chatDataChanged`, then `publicDataChanged`, for each that differs, in this task. */

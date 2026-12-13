@@ -522,6 +522,7 @@ const handlers: Record<string, (arg: string) => string | void> = {
   theme(arg) { globals.setTheme(JSON.parse(arg), true); globals.mediaChanged(); },
   safeArea(arg) { globals.setContentSafeArea(JSON.parse(arg), true); },
   bridge(arg) { globals.bridgeEvent(JSON.parse(arg)); },
+  pluginResult(arg) { globals.resolvePluginResult(JSON.parse(arg)); },
   morph(arg) {
     if (!morphEnabled) return '';
     const { html } = JSON.parse(arg);

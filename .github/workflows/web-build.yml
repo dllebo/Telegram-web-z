@@ -1,0 +1,126 @@
+name: Web build and GitHub Pages deploy
+
+on:
+  push:
+    branches:
+      - feature/ghost-mode-deleted-messages
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-deploy-v2-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.15"
+          cache: npm
+
+      - name: Configure public GitHub dependencies
+        run: |
+          git config --global --add url."https://github.com/".insteadOf "ssh://git@github.com/"
+          git config --global --add url."https://github.com/".insteadOf "git+ssh://git@github.com/"
+          git config --global --add url."https://github.com/".insteadOf "git@github.com:"
+
+      - name: Install dependencies
+        run: npm ci --allow-git=all
+
+      # Full-project TypeScript + ESLint checks are memory-intensive on GitHub runners.
+      # Keep the deployment pipeline focused on producing and publishing the production bundle.
+
+      - name: Verify Telegram API credentials
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: |
+          if [ -z "$TELEGRAM_API_ID" ] || [ -z "$TELEGRAM_API_HASH" ]; then
+            echo "::error::Missing Telegram API credentials. Add TELEGRAM_API_ID and TELEGRAM_API_HASH under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - name: Build web client
+        run: npm run build:production
+        env:
+          NODE_OPTIONS: --max-old-space-size=5120
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          BASE_URL: https://dllebo.github.io/Telegram-web-z/
+
+      - name: Upload built web client
+        uses: actions/upload-artifact@v4
+        with:
+          name: telegram-web-z-web-build
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Configure GitHub Pages
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Select latest Pages artifact
+        id: pages_artifact
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data } = await github.rest.actions.listWorkflowRunArtifacts({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+              per_page: 100,
+            });
+
+            const prefix = `github-pages-${context.runId}-`;
+            const candidates = data.artifacts
+              .filter((artifact) => !artifact.expired && artifact.name.startsWith(prefix))
+              .sort((a, b) => a.created_at.localeCompare(b.created_at));
+
+            if (candidates.length === 0) {
+              core.setFailed(`No Pages artifact found with prefix ${prefix}`);
+              return;
+            }
+
+            const selected = candidates[candidates.length - 1];
+            core.info(`Deploying ${selected.name}`);
+            core.setOutput("name", selected.name);
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ steps.pages_artifact.outputs.name }}

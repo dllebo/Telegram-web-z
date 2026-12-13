@@ -37,8 +37,10 @@ import SettingsHeader from './SettingsHeader';
 import SettingsLanguage from './SettingsLanguage';
 import SettingsMain from './SettingsMain';
 import SettingsNotifications from './SettingsNotifications';
+import SettingsN from './SettingsN';
 import SettingsPasskeys from './SettingsPasskeys';
 import SettingsPerformance from './SettingsPerformance';
+import SettingsPlugins from './SettingsPlugins';
 import SettingsPrivacy from './SettingsPrivacy';
 import SettingsPrivacyBlockedUsers from './SettingsPrivacyBlockedUsers';
 import SettingsPrivacyVisibility from './SettingsPrivacyVisibility';
@@ -546,6 +548,21 @@ const Settings = ({
       case SettingsScreens.Performance:
         return (
           <SettingsPerformance
+            isActive={isScreenActive}
+            onReset={handleReset}
+          />
+        );
+
+      case SettingsScreens.Plugins:
+        return (
+          <SettingsPlugins
+            isActive={isScreenActive}
+            onReset={handleReset}
+          />
+        );
+      case SettingsScreens.NSettings:
+        return (
+          <SettingsN
             isActive={isScreenActive}
             onReset={handleReset}
           />

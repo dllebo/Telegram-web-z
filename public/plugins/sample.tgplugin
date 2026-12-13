@@ -1,0 +1,19 @@
+{
+  "format": "telegram-web-z-plugin",
+  "apiVersion": 1,
+  "manifest": {
+    "id": "sample.hello",
+    "name": "Демо: тема, навигация и сообщения",
+    "version": "1.4.0",
+    "description": "Проверяет чтение и смену темы, переход к настройкам и чтение последних сообщений текущего чата. Каждая возможность требует отдельного разрешения.",
+    "author": "Telegram Web Z",
+    "icon": "🧩",
+    "permissions": [
+      "ui.read",
+      "ui.modify",
+      "ui.navigate",
+      "messages.read"
+    ]
+  },
+  "source": "const card = document.createElement('main');\ncard.innerHTML = '<h2>Проверка Plugin API</h2><p>Демонстрация чтения темы, смены темы, перехода к настройкам и безопасного чтения последних сообщений текущего чата.</p><div style=\"display:flex;gap:8px;flex-wrap:wrap\"><button id=\"theme-dark\">Тёмная тема</button><button id=\"theme-light\">Светлая тема</button><button id=\"open-settings\">Открыть настройки</button><button id=\"read-messages\">Последние сообщения</button></div><p id=\"status\" aria-live=\"polite\">Проверка разрешений…</p><ol id=\"messages\" style=\"padding-left:22px;overflow-wrap:anywhere\"></ol>';\ncard.style.cssText = 'max-width: 560px; margin: 0 auto; padding: 18px; border-radius: 16px; background: #20232b; color: #f5f6fa;';\ndocument.body.appendChild(card);\nconst status = document.getElementById('status');\nconst list = document.getElementById('messages');\nconst themeLabel = (theme) => 'Текущая тема приложения: ' + (theme === 'dark' ? 'тёмная' : 'светлая') + '.';\nif (typeof TelegramWebZ.theme === 'string') { status.textContent = themeLabel(TelegramWebZ.theme); TelegramWebZ.onThemeChange((theme) => { status.textContent = themeLabel(theme); }); }\nelse { status.textContent = 'Для чтения темы выдайте разрешение «Просмотр состояния интерфейса».'; }\ndocument.getElementById('theme-dark').addEventListener('click', () => { if (typeof TelegramWebZ.setTheme !== 'function') { status.textContent = 'Выдайте разрешение «Изменение внешнего вида и расположения».'; return; } TelegramWebZ.setTheme('dark'); status.textContent = 'Запрос на тёмную тему отправлен.'; });\ndocument.getElementById('theme-light').addEventListener('click', () => { if (typeof TelegramWebZ.setTheme !== 'function') { status.textContent = 'Выдайте разрешение «Изменение внешнего вида и расположения».'; return; } TelegramWebZ.setTheme('light'); status.textContent = 'Запрос на светлую тему отправлен.'; });\ndocument.getElementById('open-settings').addEventListener('click', () => { if (typeof TelegramWebZ.openSettings !== 'function') { status.textContent = 'Выдайте разрешение «Открытие разделов приложения».'; return; } TelegramWebZ.openSettings('general'); status.textContent = 'Открываю основные настройки…'; });\ndocument.getElementById('read-messages').addEventListener('click', async () => {\n  if (typeof TelegramWebZ.getRecentMessages !== 'function') { status.textContent = 'Выдайте разрешение «Чтение сообщений».'; return; }\n  status.textContent = 'Загружаю последние сообщения текущего чата…'; list.replaceChildren();\n  try {\n    const result = await TelegramWebZ.getRecentMessages(10);\n    const messages = Array.isArray(result?.messages) ? result.messages : [];\n    if (!messages.length) { status.textContent = 'В текущем чате пока нет доступных сообщений.'; return; }\n    for (const message of messages) {\n      const item = document.createElement('li');\n      const body = message.text || (message.hasMedia ? 'Медиафайл или вложение' : 'Сообщение без текста');\n      item.textContent = (message.outgoing ? 'Вы: ' : '') + body;\n      item.style.cssText = 'margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere';\n      list.appendChild(item);\n    }\n    status.textContent = 'Получено сообщений: ' + messages.length + '. Показаны только текст и признак вложения.';\n  } catch (error) { status.textContent = 'Не удалось получить сообщения: ' + String(error?.message || error); }\n});"
+}

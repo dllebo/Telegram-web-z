@@ -262,6 +262,7 @@ type OwnProps = {
 
 type StateProps = {
   theme: ThemeKey;
+  shouldSaveDeletedMessages?: boolean;
   forceSenderName?: boolean;
   sender?: ApiPeer;
   canShowSender: boolean;
@@ -396,6 +397,7 @@ const Message = ({
   transcribedText,
   isLastInList,
   theme,
+  shouldSaveDeletedMessages,
   forceSenderName,
   sender,
   canShowSender,
@@ -538,7 +540,7 @@ const Message = ({
   const [declineReason, setDeclineReason] = useState('');
   const { isMobile, isTouchScreen } = useAppLayout();
 
-  useOnIntersect(bottomMarkerRef, isTypingDraft || isLocalOnly ? undefined : observeIntersectionForBottom);
+  useOnIntersect(bottomMarkerRef, message.isDeleted || isTypingDraft || isLocalOnly ? undefined : observeIntersectionForBottom);
 
   const {
     isContextMenuOpen,
@@ -598,6 +600,7 @@ const Message = ({
     && !isQuickPreview
     && !isLocal
     && !isLocalOnly
+    && !message.isDeleted
     && readMetricsMessage.viewsCount !== undefined;
   const hasMessageReply = isReplyToMessage(message) && !shouldHideReply
     && (!isEphemeralReply || Boolean(replyMessage))
@@ -623,14 +626,14 @@ const Message = ({
     giveawayResults, todo, dice, widget,
   } = getMessageContent(message);
 
-  const withVoiceTranscription = Boolean(!isTranscriptionHidden && (isTranscriptionError || transcribedText));
+  const withVoiceTranscription = Boolean(!message.isDeleted && !isTranscriptionHidden && (isTranscriptionError || transcribedText));
 
   const hasStoryReply = Boolean(storyReplyInfo);
   const hasThread = Boolean(repliesThreadInfo) && messageListType === 'thread';
   const isUnsupported = isMessageUnsupported(message);
   const isCustomShape = !withVoiceTranscription && getMessageCustomShape(message);
   const hasAnimatedEmoji = isCustomShape && (animatedEmoji || animatedCustomEmoji);
-  const hasReactions = reactionMessage?.reactions && !areReactionsEmpty(reactionMessage.reactions);
+  const hasReactions = !message.isDeleted && reactionMessage?.reactions && !areReactionsEmpty(reactionMessage.reactions);
   const hasViaSender = Boolean(viaBotId || guestChatViaId);
 
   const asForwarded = (
@@ -653,7 +656,8 @@ const Message = ({
   const isInDocumentGroupNotLast = isInDocumentGroup && !isLastInDocumentGroup;
   const isContextMenuShown = contextMenuAnchor !== undefined;
   const canShowActionButton = (
-    !(isContextMenuShown || isInSelectMode || isForwarding)
+    !message.isDeleted
+    && !(isContextMenuShown || isInSelectMode || isForwarding)
     && !isInDocumentGroupNotLast
     && !isStoryMention
   );
@@ -836,6 +840,8 @@ const Message = ({
     isFocused && !noFocusHighlight && 'focused',
     isForwarding && 'is-forwarding',
     isPlayingDeleteAnimation && 'is-deleting',
+    message.isDeleted && shouldSaveDeletedMessages && 'is-deleted',
+    message.isDeleted && !shouldSaveDeletedMessages && 'is-deleted-hidden',
     isInDocumentGroup && 'is-in-document-group',
     isAlbum && 'is-album',
     message.hasUnreadMention && 'has-unread-mention',
@@ -859,30 +865,33 @@ const Message = ({
   const { peerId: storyReplyPeerId, storyId: storyReplyId } = storyReplyInfo || {};
 
   useEffect(() => {
-    if ((sticker?.hasEffect || effect) && ((
+    if (!message.isDeleted && (sticker?.hasEffect || effect) && ((
       memoFirstUnreadIdRef?.current && messageId >= memoFirstUnreadIdRef.current
     ) || isLocal)) {
       requestEffect();
     }
-  }, [effect, isLocal, memoFirstUnreadIdRef, messageId, sticker?.hasEffect]);
+  }, [effect, isLocal, memoFirstUnreadIdRef, message.isDeleted, messageId, sticker?.hasEffect]);
 
   useEffect(() => {
-    if (dice && ((
+    if (!message.isDeleted && dice && ((
       memoFirstUnreadIdRef?.current && messageId >= memoFirstUnreadIdRef.current
     ) || isLocal)) {
       requestDiceEffect();
     }
-  }, [dice, memoFirstUnreadIdRef, messageId, isLocal]);
+  }, [dice, isLocal, memoFirstUnreadIdRef, message.isDeleted, messageId]);
 
-  const textForLanguageDetection = useMemo(() => textMessage && extractMessageText(textMessage)?.text, [textMessage]);
+  const textForLanguageDetection = useMemo(
+    () => !message.isDeleted && textMessage && extractMessageText(textMessage)?.text,
+    [message.isDeleted, textMessage],
+  );
   const detectedLanguage = useTextLanguage(
     textForLanguageDetection,
-    !(areTranslationsEnabled && shouldDetectChatLanguage) || isTypingDraft,
+    message.isDeleted || !(areTranslationsEnabled && shouldDetectChatLanguage) || isTypingDraft,
     getIsMessageListReady,
   );
-  useDetectChatLanguage(message, detectedLanguage, !shouldDetectChatLanguage, getIsMessageListReady);
+  useDetectChatLanguage(message, detectedLanguage, message.isDeleted || !shouldDetectChatLanguage, getIsMessageListReady);
 
-  const shouldTranslate = isMessageTranslatable(message, !requestedChatTranslationLanguage);
+  const shouldTranslate = !message.isDeleted && isMessageTranslatable(message, !requestedChatTranslationLanguage);
 
   const isManualMessageTranslation = !requestedChatTranslationLanguage && requestedTranslationLanguage;
   const parsedManualTranslation = isManualMessageTranslation
@@ -912,10 +921,10 @@ const Message = ({
     || (requestedTranslationLanguage ? currentTranslatedText : undefined);
   const forcedRichMessage = requestedTranslationLanguage ? currentTranslatedRichMessage : undefined;
   // Quote offsets refer to the original text, not a summary or translation
-  const quoteToHighlight = forcedText || forcedRichMessage ? undefined : focusedQuote;
+  const quoteToHighlight = message.isDeleted || forcedText || forcedRichMessage ? undefined : focusedQuote;
   const textRef = useRef<HTMLDivElement>();
   const richMessage = forcedRichMessage || textMessage?.content.richMessage;
-  const shouldHighlight = Boolean(highlight || quoteToHighlight);
+  const shouldHighlight = !message.isDeleted && Boolean(highlight || quoteToHighlight);
   const richQuoteTexts = useMemo(
     () => shouldHighlight && richMessage ? getRichQuoteTexts(richMessage.blocks) : undefined,
     [richMessage, shouldHighlight],
@@ -924,8 +933,12 @@ const Message = ({
     ? `.todo-list .Checkbox:has(input[value="${focusedTodoItemId}"]) .label, `
     + `.todo-list [data-todo-item-id="${focusedTodoItemId}"]`
     : focusedPollOption !== undefined ? `[data-poll-option="${btoa(focusedPollOption)}"]` : undefined;
-  const highlightedText = forcedText?.text ?? textForLanguageDetection;
-  useTextHighlight(textRef, { text: highlightedText, richTexts: richQuoteTexts, search: highlight });
+  const highlightedText = message.isDeleted ? undefined : (forcedText?.text ?? textForLanguageDetection);
+  useTextHighlight(textRef, {
+    text: highlightedText,
+    richTexts: richQuoteTexts,
+    search: message.isDeleted ? undefined : highlight,
+  });
   const getQuoteRange = useTextHighlight(quoteSelector ? ref : textRef, {
     text: highlightedText,
     richTexts: richQuoteTexts,
@@ -943,10 +956,10 @@ const Message = ({
     && !isInDocumentGroupNotLast
     && messageListType === 'thread'
     && !noComments;
-  const withCommentButton = (commentsThreadInfo || isLocalWithCommentButton)
+  const withCommentButton = !message.isDeleted && (commentsThreadInfo || isLocalWithCommentButton)
     && !isInDocumentGroupNotLast && messageListType === 'thread'
     && !noComments;
-  const withQuickReactionButton = !message.isEphemeral
+  const withQuickReactionButton = !message.isDeleted && !message.isEphemeral
     && !isTouchScreen && !phoneCall && !isInSelectMode && defaultReaction
     && !isInDocumentGroupNotLast && !isStoryMention && !hasTtl && !isAccountFrozen;
 
@@ -2105,7 +2118,7 @@ const Message = ({
           {withAppendix && <MessageAppendix isOwn={isOwn} />}
           {withQuickReactionButton && quickReactionPosition === 'in-content' && renderQuickReactionButton()}
         </div>
-        {message.inlineButtons && (
+        {!message.isDeleted && message.inlineButtons && (
           <InlineButtons
             inlineButtons={message.inlineButtons}
             isReceipt={Boolean(invoice?.receiptMessageId)}
@@ -2113,7 +2126,7 @@ const Message = ({
             onClick={handleInlineButtonClick}
           />
         )}
-        {additionalInlineButtons && (
+        {!message.isDeleted && additionalInlineButtons && (
           <InlineButtons
             inlineButtons={additionalInlineButtons}
             isEphemeral={message.isEphemeral}
@@ -2131,6 +2144,9 @@ const Message = ({
             tags={tags}
             isAccountFrozen={isAccountFrozen}
           />
+        )}
+        {message.isDeleted && shouldSaveDeletedMessages && (
+          <Icon name="delete" className="message-deleted-icon" />
         )}
       </div>
       {contextMenuAnchor && (
@@ -2346,6 +2362,7 @@ export default memo(withGlobal<OwnProps>(
 
     return {
       theme: selectTheme(global),
+      shouldSaveDeletedMessages: Boolean(global.settings.byKey.shouldSaveDeletedMessages),
       forceSenderName,
       sender,
       canShowSender,
@@ -2391,13 +2408,14 @@ export default memo(withGlobal<OwnProps>(
       isPinnedList: messageListType === 'pinned',
       isPinned,
       isMessagePrimaryEditedDateEnabled: Boolean(global.appConfig.isMessagePrimaryEditedDateEnabled),
-      canAutoLoadMedia: selectCanAutoLoadMedia(global, message),
-      canAutoPlayMedia: selectCanAutoPlayMedia(global, message),
+      // Archived messages should not trigger media downloads or playback while scrolling.
+      canAutoLoadMedia: !message.isDeleted && selectCanAutoLoadMedia(global, message),
+      canAutoPlayMedia: !message.isDeleted && selectCanAutoPlayMedia(global, message),
       autoLoadFileMaxSizeMb: global.settings.byKey.autoLoadFileMaxSizeMb,
-      shouldLoopStickers: selectShouldLoopStickers(global),
+      shouldLoopStickers: !message.isDeleted && selectShouldLoopStickers(global),
       repliesThreadInfo,
       availableReactions: global.reactions.availableReactions,
-      defaultReaction: message.isEphemeral || isMessageLocal(message) || messageListType === 'scheduled'
+      defaultReaction: message.isDeleted || message.isEphemeral || isMessageLocal(message) || messageListType === 'scheduled'
         ? undefined : selectDefaultReaction(global, chatId),
       hasActiveReactions: message.isEphemeral ? false : hasActiveReactions,
       activeEmojiInteractions,
@@ -2415,8 +2433,8 @@ export default memo(withGlobal<OwnProps>(
       requestedChatTranslationLanguage,
       requestedTranslationTone,
       hasLinkedChat: Boolean(chatFullInfo?.linkedChatId),
-      withAnimatedEffects: selectPerformanceSettingsValue(global, 'stickerEffects'),
-      canAnimateTextStreaming: selectPerformanceSettingsValue(global, 'textStreaming'),
+      withAnimatedEffects: !message.isDeleted && selectPerformanceSettingsValue(global, 'stickerEffects'),
+      canAnimateTextStreaming: !message.isDeleted && selectPerformanceSettingsValue(global, 'textStreaming'),
       webPageStory,
       isConnected,
       isLoadingComments: repliesThreadInfo?.isCommentsInfo

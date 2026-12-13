@@ -43,6 +43,7 @@ import Deferred from '../Deferred';
 import LimitedMap from '../primitives/LimitedMap';
 
 import initialStrings from '../../assets/localization/initialStrings';
+import russianCustomStrings from '../../assets/localization/russianCustom';
 
 const FALLBACK_LANG_CODE = 'en';
 const LANGPACK_STORE_PREFIX = 'langpack-';
@@ -488,6 +489,14 @@ function getString(langKey: LangKey, count: number) {
   if (langPackStringValue && isDeletedLangString(langPackStringValue)) langPackStringValue = undefined;
   langPackStringValue ??= !shouldForceFallback ? baseLangPack?.strings[langKey] : undefined;
   if (langPackStringValue && isDeletedLangString(langPackStringValue)) langPackStringValue = undefined;
+  const isRussian = Boolean(
+    language?.langCode.toLowerCase().startsWith('ru')
+    || language?.pluralCode.toLowerCase().startsWith('ru')
+  );
+  if (langPackStringValue === undefined && isRussian) {
+    langPackStringValue = russianCustomStrings[langKey];
+  }
+
   const shouldUseFallback = langPackStringValue === undefined;
 
   if (shouldUseFallback && !fallbackLangPack) {

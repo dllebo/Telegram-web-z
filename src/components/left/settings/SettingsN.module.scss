@@ -1,0 +1,24 @@
+.tabs {
+  width: 100%;
+  margin: 0.5rem 0 1rem;
+}
+
+.snowPreview {
+  position: relative;
+  height: 9rem;
+  min-width: 0;
+  margin: 0.75rem 0 1rem;
+  overflow: hidden;
+  border-radius: 0.9rem;
+  background: radial-gradient(circle at 75% 15%, rgba(87, 130, 176, 0.35), transparent 40%), linear-gradient(135deg, #263d58, #101d31);
+}
+
+.previewLabel {
+  position: absolute;
+  left: 0.85rem;
+  bottom: 0.7rem;
+  z-index: 1;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.75rem;
+  pointer-events: none;
+}

@@ -1,0 +1,23 @@
+.permissions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.75rem;
+  min-width: 0;
+}
+
+.permissions strong {
+  font-size: 0.9rem;
+}
+
+.permissions p {
+  margin: 0;
+  color: var(--color-text-secondary, #888);
+  font-size: 0.8rem;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}

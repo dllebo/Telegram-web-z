@@ -206,6 +206,18 @@ export const SETTINGS_SEARCH_SECTIONS: SettingsSearchSection[] = [
     requires: 'canSetAutoDelete',
   },
   {
+    screen: SettingsScreens.Privacy,
+    parent: SettingsScreens.Privacy,
+    titleKey: 'GhostMode',
+    keywordsKey: 'GhostModeAbout',
+  },
+  {
+    screen: SettingsScreens.Privacy,
+    parent: SettingsScreens.Privacy,
+    titleKey: 'SaveDeletedMessages',
+    keywordsKey: 'SaveDeletedMessagesAbout',
+  },
+  {
     screen: SettingsScreens.PrivacyPhoneNumber,
     parent: SettingsScreens.Privacy,
     titleKey: 'PrivacyPhone',

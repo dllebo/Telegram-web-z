@@ -39,7 +39,7 @@ type Steps<T = void> = Generator<Promise<unknown>, T, unknown>;
 type QuickJSContextResult = ReturnType<QuickJSContext['evalCode']>;
 
 /** The features this runtime implements; the rest of what a host asks for is dropped (Swift: `runtimeFeatures`). */
-const WEB_FEATURES = new Set(['webAnimations', 'noInPlaceText', 'noAttrFast', 'noCanvasRect']);
+const WEB_FEATURES = new Set(['webAnimations', 'noInPlaceText', 'noAttrFast', 'noCanvasRect', 'telegramWebZ']);
 const withWebFeatures = (c: SandboxConfig): SandboxConfig => ({ ...c, features: (c.features ?? []).filter((f) => WEB_FEATURES.has(f)) });
 /** The memory limit the wasm Memory was sized for in `warm`; `start` cannot exceed it. */
 let warmedMemoryLimitBytes = 0;
@@ -295,6 +295,19 @@ function hostCall(kind: string, arg: string): string | number | undefined {
       try {
         const [method, args] = JSON.parse(arg);
         post(activeGesture ? { type: 'bridge', method: String(method).slice(0, 64), args, gesture: activeGesture } : { type: 'bridge', method: String(method).slice(0, 64), args });
+      } catch {}
+      return;
+    case 'plugin':
+      if (!config.features?.includes('telegramWebZ') || arg.length > 512) return;
+      try {
+        const [method, args, requestId] = JSON.parse(arg);
+        const message = {
+          type: 'pluginCall' as const,
+          method: typeof method === 'string' ? method.slice(0, 64) : '',
+          args,
+          ...(Number.isInteger(requestId) && requestId > 0 ? { requestId } : {}),
+        };
+        post(activeGesture ? { ...message, gesture: activeGesture } : message);
       } catch {}
       return;
     case 'storage':
@@ -780,6 +793,7 @@ function handle(msg: HostToWorker) {
     case 'visibility': setVisible(!!msg.visible); return;
     // The bot's data or a request's answer, checked by WidgetHost; deferred under the CPU quota like a theme change, in order.
     case 'bridge': dispatch('bridge', msg.event); return;
+    case 'pluginResult': dispatch('pluginResult', msg); return;
   }
 }
 

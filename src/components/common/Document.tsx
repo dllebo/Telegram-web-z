@@ -3,6 +3,7 @@ import {
 } from '../../lib/teact/teact';
 import { getActions } from '../../global';
 
+import { ApiMediaFormat } from '../../api/types';
 import type { ApiDocument, ApiMessage, MediaContent } from '../../api/types';
 import type { ObserveFn } from '../../hooks/useIntersectionObserver';
 import type { MenuItemContextAction } from '../ui/ListItem';
@@ -16,6 +17,7 @@ import {
 import { isIpRevealingMedia } from '../../util/media/ipRevealingMedia';
 import { getDocumentExtension, getDocumentHasPreview } from './helpers/documentInfo';
 import { preloadDocumentMedia } from './helpers/preloadDocumentMedia';
+import { parsePluginPackage, type PluginPackage } from '../../util/plugins';
 
 import useFlag from '../../hooks/useFlag';
 import { useIsIntersecting } from '../../hooks/useIntersectionObserver';
@@ -26,6 +28,7 @@ import useMediaWithLoadProgress from '../../hooks/useMediaWithLoadProgress';
 import Checkbox from '../ui/Checkbox';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import File from './File';
+import PluginInstallDialog from './plugins/PluginInstallDialog';
 
 type OwnProps = {
   document: ApiDocument;
@@ -88,9 +91,13 @@ const Document = ({
   const lang = useLang();
   const [isFileIpDialogOpen, openFileIpDialog, closeFileIpDialog] = useFlag();
   const [shouldNotWarnAboutFiles, setShouldNotWarnAboutFiles] = useState(false);
+  const [isPluginInstallRequested, setIsPluginInstallRequested] = useState(false);
+  const [pluginPackage, setPluginPackage] = useState<PluginPackage>();
+  const [pluginInstallError, setPluginInstallError] = useState<string>();
 
   const { fileName, size, mimeType } = document;
   const extension = getDocumentExtension(document) || '';
+  const isPluginPackage = /\.tgplugin(?:\.json)?$/i.test(fileName);
 
   const isIntersecting = useIsIntersecting(ref, observeIntersection);
   const [wasIntersected, markIntersected] = useFlag();
@@ -105,13 +112,41 @@ const Document = ({
     canAutoLoad && (!autoLoadFileMaxSizeMb || size <= autoLoadFileMaxSizeMb * BYTES_PER_MB),
   );
 
-  const shouldDownload = Boolean(isDownloading || (isLoadAllowed && wasIntersected));
+  const shouldDownload = !isPluginPackage && Boolean(isDownloading || (isLoadAllowed && wasIntersected));
 
   const documentHash = getDocumentMediaHash(document, 'download');
   const { loadProgress: downloadProgress, mediaData } = useMediaWithLoadProgress(
     documentHash, !shouldDownload, getMediaFormat(document, 'download'), undefined, true,
   );
   const isLoaded = Boolean(mediaData);
+  const { mediaData: pluginMediaData } = useMediaWithLoadProgress(
+    isPluginPackage && document.id ? documentHash : undefined,
+    !isPluginInstallRequested,
+    ApiMediaFormat.BlobUrl,
+    undefined,
+    false,
+  );
+
+  useEffect(() => {
+    if (!isPluginInstallRequested || !pluginMediaData) return undefined;
+    let isCancelled = false;
+
+    async function readPluginPackage() {
+      try {
+        const response = await fetch(pluginMediaData!);
+        if (!response.ok) throw new Error('Failed to read plugin file');
+        const parsed = parsePluginPackage(await response.text());
+        if (!isCancelled) setPluginPackage(parsed);
+      } catch {
+        if (!isCancelled) setPluginInstallError(lang('PluginFileInvalid'));
+      }
+    }
+
+    void readPluginPackage();
+    return () => {
+      isCancelled = true;
+    };
+  }, [isPluginInstallRequested, pluginMediaData, lang]);
 
   const {
     isUploading, isTransferring, transferProgress,
@@ -157,6 +192,11 @@ const Document = ({
       if (onCancelUpload) {
         onCancelUpload();
       }
+      return;
+    }
+
+    if (isPluginPackage) {
+      setIsPluginInstallRequested(true);
       return;
     }
 
@@ -217,7 +257,7 @@ const Document = ({
       isSelected={isSelected}
       actionIcon={withMediaViewer ? (isDocumentVideo(document) ? 'play' : 'eye') : 'download'}
       contextActions={contextActions}
-      onClick={!noDownload || withMediaViewer || (isUploading && onCancelUpload) ? handleClick : undefined}
+      onClick={!noDownload || withMediaViewer || isPluginPackage || (isUploading && onCancelUpload) ? handleClick : undefined}
       onDateClick={onDateClick ? handleDateClick : undefined}
     >
       <ConfirmDialog
@@ -233,6 +273,27 @@ const Document = ({
           onCheck={setShouldNotWarnAboutFiles}
         />
       </ConfirmDialog>
+      <PluginInstallDialog
+        plugin={pluginPackage}
+        onClose={() => {
+          setPluginPackage(undefined);
+          setIsPluginInstallRequested(false);
+        }}
+      />
+      <ConfirmDialog
+        isOpen={Boolean(pluginInstallError)}
+        title={lang('PluginInstallTitle')}
+        text={pluginInstallError}
+        isOnlyConfirm
+        confirmHandler={() => {
+          setPluginInstallError(undefined);
+          setIsPluginInstallRequested(false);
+        }}
+        onClose={() => {
+          setPluginInstallError(undefined);
+          setIsPluginInstallRequested(false);
+        }}
+      />
     </File>
   );
 };

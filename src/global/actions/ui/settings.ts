@@ -166,6 +166,16 @@ addActionHandler('setSettingOption', (global, actions, payload): ActionReturnTyp
   return replaceSettings(global, payload);
 });
 
+addActionHandler('clearDeletedMessages', (global): ActionReturnType => {
+  return {
+    ...global,
+    messages: {
+      ...global.messages,
+      deletedByChatId: {},
+    },
+  };
+});
+
 addActionHandler('setSharedSettingOption', (global, actions, payload): ActionReturnType => {
   return updateSharedSettings(global, payload);
 });

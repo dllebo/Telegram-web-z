@@ -211,6 +211,7 @@ const SettingsPrivacy = ({
 
   return (
     <div className="settings-content custom-scroll">
+
       <Island>
         <ListItem
           icon="block-filled"

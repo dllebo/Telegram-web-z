@@ -35,6 +35,15 @@ export type {
 export type { BubbleAction, Gesture, GestureClaim } from '../shared/gesture-policy';
 
 /** A press the bubble took (`bubbleGestures`): what the bubble does with it, and where the pointer was, in widget coordinates. */
+export type PluginSettingsScreen = (
+  | 'general' | 'privacy' | 'notifications' | 'storage' | 'language' | 'plugins' | 'performance'
+);
+
+export type PluginAction =
+  | { operation: 'ui.setTheme'; theme: 'light' | 'dark' }
+  | { operation: 'ui.openSettings'; screen: PluginSettingsScreen }
+  | { operation: 'messages.getRecent'; requestId: number; limit: number };
+
 export interface BubbleGesture {
   action: BubbleAction;
   gesture: Gesture;
@@ -51,6 +60,8 @@ export interface BubbleGesture {
 export interface WidgetHostOptions {
   /** The chat's theme (docs/sdk-v1.md §2.3, §2.4); a plain colour scheme is still accepted. */
   theme: 'light' | 'dark' | WidgetTheme;
+  /** Explicit app-plugin capabilities granted to this plugin; never populated for ordinary bot widgets. */
+  pluginPermissions?: { uiRead?: boolean; uiModify?: boolean; uiNavigate?: boolean; messagesRead?: boolean };
   /** The client's UI language, BCP 47 (`navigator.language`, the Intl default); `en-US` when absent or malformed. */
   locale?: string;
   /**
@@ -113,6 +124,8 @@ export interface WidgetHostOptions {
   onStats?: (stats: Stats & { nodes: number }) => void;
   /** What the widget asked the client to do, checked (URL rules, user activation, the haptic rate limit). */
   onAction?: (action: WidgetAction) => void;
+  /** A validated app-only plugin command. The owner checks its installed-plugin permission before acting. */
+  onPluginCall?: (action: PluginAction) => unknown | Promise<unknown>;
   /** The new full content of a Web Storage area, at the end of each task that changed it. */
   onStorageCommit?: (area: 'local' | 'session', values: Record<string, string>) => void;
   /**
@@ -186,6 +199,45 @@ const BUBBLE_PHASES = new Set<unknown>(['start', 'end', 'cancel']);
 /** The worker's messages whose handling costs this thread more than a model of it says (sanitizing, applying). */
 const HOST_WORK = new Set<unknown>(['ops', 'anim', 'listen', 'pd']);
 const MAX_POINTER_COORDINATE = 1000000;
+
+const PLUGIN_SETTINGS_SCREENS = new Set<unknown>([
+  'general', 'privacy', 'notifications', 'storage', 'language', 'plugins', 'performance',
+]);
+
+function checkPluginCall(method: unknown, args: unknown, requestId: unknown): PluginAction | undefined {
+  if (
+    method === 'ui.setTheme'
+    && Array.isArray(args)
+    && args.length === 1
+    && (args[0] === 'light' || args[0] === 'dark')
+  ) {
+    return { operation: 'ui.setTheme', theme: args[0] };
+  }
+
+  if (
+    method === 'ui.openSettings'
+    && Array.isArray(args)
+    && args.length === 1
+    && PLUGIN_SETTINGS_SCREENS.has(args[0])
+  ) {
+    return { operation: 'ui.openSettings', screen: args[0] as PluginSettingsScreen };
+  }
+
+  if (
+    method === 'messages.getRecent'
+    && Array.isArray(args)
+    && args.length === 1
+    && Number.isInteger(requestId)
+    && (requestId as number) > 0
+    && Number.isInteger(args[0])
+    && (args[0] as number) >= 1
+    && (args[0] as number) <= 30
+  ) {
+    return { operation: 'messages.getRecent', requestId: requestId as number, limit: args[0] as number };
+  }
+
+  return undefined;
+}
 
 export class WidgetHost {
   /** The renderer's element in the bubble (an iframe for the product renderer, a canvas for Blitz). */
@@ -279,6 +331,12 @@ export class WidgetHost {
       visible: opts.visible ?? true,
       policy: this.policy,
       features: opts.features ?? [],
+      pluginPermissions: opts.features?.includes('telegramWebZ') ? {
+        uiRead: opts.pluginPermissions?.uiRead === true,
+        uiModify: opts.pluginPermissions?.uiModify === true,
+        uiNavigate: opts.pluginPermissions?.uiNavigate === true,
+        messagesRead: opts.pluginPermissions?.messagesRead === true,
+      } : undefined,
       viewport: this.viewport,
       theme: this.theme,
       themeParams: this.widgetTheme.params,
@@ -312,6 +370,25 @@ export class WidgetHost {
     if (pooled) for (const m of pooled.pending.splice(0)) this.onWorker(m);
     if (opts.workerPool) this.toWorker({ type: 'start', html, config });
     else this.toWorker({ type: 'init', html, config });
+  }
+
+  private sendPluginResult(requestId: number, result?: unknown, error?: string) {
+    if (this.destroyed || this.dead) return;
+
+    let safeResult: unknown;
+    if (!error) {
+      try {
+        const json = JSON.stringify(result ?? null);
+        if (json.length > 32 * 1024) throw new Error('Plugin response exceeded 32 KB.');
+        safeResult = JSON.parse(json);
+      } catch (err) {
+        error = err instanceof Error ? err.message : 'Plugin response could not be serialized.';
+      }
+    }
+
+    this.toWorker(error
+      ? { type: 'pluginResult', requestId, error: error.slice(0, 512) }
+      : { type: 'pluginResult', requestId, result: safeResult });
   }
 
   setTheme(theme: 'light' | 'dark' | WidgetTheme) {
@@ -658,6 +735,38 @@ export class WidgetHost {
         }
         this.opts.onAction?.(action);
         this.opts.onBridge?.(method, msg.args as unknown[]);
+        break;
+      }
+      case 'pluginCall': {
+        if (this.context.preview || this.destroyed || this.dead) break;
+
+        const action = checkPluginCall(msg.method, msg.args, msg.requestId);
+        if (!action) {
+          this.opts.onDiag?.('plugin-api-rejected', 'unknown plugin operation or malformed arguments');
+          if (Number.isInteger(msg.requestId) && (msg.requestId as number) > 0) {
+            this.toWorker({ type: 'pluginResult', requestId: msg.requestId as number, error: 'Unsupported plugin request.' });
+          }
+          break;
+        }
+
+        if (this.policy === 'strict' && !this.activation.accept(msg.gesture, performance.now(), this.visible)) {
+          this.opts.onDiag?.('activation-blocked', 'TelegramWebZ commands need a tap on the visible plugin panel');
+          if (action.operation === 'messages.getRecent') {
+            this.toWorker({ type: 'pluginResult', requestId: action.requestId, error: 'This request needs a direct tap on the open plugin panel.' });
+          }
+          break;
+        }
+
+        if (action.operation === 'messages.getRecent') {
+          Promise.resolve().then(() => this.opts.onPluginCall?.(action)).then((result) => {
+            this.sendPluginResult(action.requestId, result);
+          }).catch((error: unknown) => {
+            this.sendPluginResult(action.requestId, undefined, error instanceof Error ? error.message : 'Plugin request failed.');
+          });
+          break;
+        }
+
+        this.opts.onPluginCall?.(action);
         break;
       }
       case 'storage': {

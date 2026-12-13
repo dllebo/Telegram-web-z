@@ -5,6 +5,14 @@ import type { WorkerPool } from './worker-pool';
 import { type SandboxPolicy, type Stats } from '../shared/protocol';
 export type { ChatType, ContentSafeArea, RequestFailure, SignDataPayload, WalletCall, WalletFailure, WalletMessage, WalletTransaction, WidgetAction, WidgetContext, WidgetData, WidgetRequest, WidgetRequestAnswer, WidgetTheme, WidgetUser, WidgetViewer, } from '../shared/sdk-policy';
 export type { BubbleAction, Gesture, GestureClaim } from '../shared/gesture-policy';
+export type PluginSettingsScreen = 'general' | 'privacy' | 'notifications' | 'storage' | 'language' | 'plugins' | 'performance';
+export type PluginAction = {
+    operation: 'ui.setTheme';
+    theme: 'light' | 'dark';
+} | {
+    operation: 'ui.openSettings';
+    screen: PluginSettingsScreen;
+};
 /** A press the bubble took (`bubbleGestures`): what the bubble does with it, and where the pointer was, in widget coordinates. */
 export interface BubbleGesture {
     action: BubbleAction;
@@ -21,6 +29,12 @@ export interface BubbleGesture {
 export interface WidgetHostOptions {
     /** The chat's theme (docs/sdk-v1.md §2.3, §2.4); a plain colour scheme is still accepted. */
     theme: 'light' | 'dark' | WidgetTheme;
+    /** Explicit app-plugin capabilities granted to this plugin; never populated for ordinary bot widgets. */
+    pluginPermissions?: {
+        uiRead?: boolean;
+        uiModify?: boolean;
+        uiNavigate?: boolean;
+    };
     /** The client's UI language, BCP 47 (`navigator.language`, the Intl default); `en-US` when absent or malformed. */
     locale?: string;
     /**
@@ -85,6 +99,8 @@ export interface WidgetHostOptions {
     }) => void;
     /** What the widget asked the client to do, checked (URL rules, user activation, the haptic rate limit). */
     onAction?: (action: WidgetAction) => void;
+    /** A validated app-only plugin command. The owner checks its installed-plugin permission before acting. */
+    onPluginCall?: (action: PluginAction) => void;
     /** The new full content of a Web Storage area, at the end of each task that changed it. */
     onStorageCommit?: (area: 'local' | 'session', values: Record<string, string>) => void;
     /**

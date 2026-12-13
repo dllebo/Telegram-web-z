@@ -271,6 +271,8 @@ export interface SandboxConfig {
    * `canvasWords`: canvas commands as a word stream through `__hostCanvas`.
    */
   features?: string[];
+  /** App-owned plugin capabilities. Only explicitly granted UI capabilities are copied into the sandbox. */
+  pluginPermissions?: { uiRead?: boolean; uiModify?: boolean; uiNavigate?: boolean; messagesRead?: boolean };
   /**
    * `strict` (default): privileged bridge calls need a user gesture, text values are capped at
    * 64 KB and visible text is budgeted. `compat`: the behaviour hosts had before that hardening,
@@ -330,7 +332,9 @@ export type HostToWorker =
   | { type: 'safeArea'; inset: ContentSafeArea }
   | { type: 'visibility'; visible: boolean }
   /** Into the widget (the shim's `bridge` dispatch): the bot's data changed, or the answer to a request. */
-  | { type: 'bridge'; event: BridgeEvent };
+  | { type: 'bridge'; event: BridgeEvent }
+  /** Result of an app-plugin RPC. Only host-validated, permission-gated data is returned. */
+  | { type: 'pluginResult'; requestId: number; result?: unknown; error?: string };
 
 /** The bot's two strings as the widget sees them (checked: null for none, at most 1024 bytes each). */
 export interface WidgetDataState { chatData: string | null; publicData: string | null }
@@ -371,6 +375,8 @@ export type WorkerToHost =
   | { type: 'log'; level: string; text: string }
   | { type: 'diag'; kind: string; detail: string }
   | { type: 'bridge'; method: string; args: unknown; gesture?: number }
+  /** App-only plugin command; the owning WidgetHost validates it again. */
+  | { type: 'pluginCall'; method: string; args: unknown; requestId?: number; gesture?: number }
   /** The areas of Web Storage a task changed, in full (`__host('storage', …)`, docs/sdk-v1.md §3.2). */
   | { type: 'storage'; commit: unknown }
   // Messages produced by the trusted worker glue:

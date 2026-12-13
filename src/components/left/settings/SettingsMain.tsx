@@ -106,6 +106,20 @@ const SettingsMain = ({
           />
         )}
       </div>
+      <div className={styles.nSettingsSection}>
+        <Island>
+          <ListItem
+            icon="appearance-filled"
+            iconBg="purple"
+            multiline
+            narrow
+            onClick={() => openSettingsScreen({ screen: SettingsScreens.NSettings })}
+          >
+            <span className="title">{lang('NSettings')}</span>
+            <span className="subtitle">{lang('NSettingsDesc')}</span>
+          </ListItem>
+        </Island>
+      </div>
       <div className={styles.menuSection}>
         {isWalletAvailable && (
           <Island>
