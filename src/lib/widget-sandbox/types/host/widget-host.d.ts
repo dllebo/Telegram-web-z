@@ -5,10 +5,14 @@ import type { WorkerPool } from './worker-pool';
 import { type SandboxPolicy, type Stats } from '../shared/protocol';
 export type { ChatType, ContentSafeArea, RequestFailure, SignDataPayload, WalletCall, WalletFailure, WalletMessage, WalletTransaction, WidgetAction, WidgetContext, WidgetData, WidgetRequest, WidgetRequestAnswer, WidgetTheme, WidgetUser, WidgetViewer, } from '../shared/sdk-policy';
 export type { BubbleAction, Gesture, GestureClaim } from '../shared/gesture-policy';
-export interface PluginAction {
+export type PluginSettingsScreen = 'general' | 'privacy' | 'notifications' | 'storage' | 'language' | 'plugins' | 'performance';
+export type PluginAction = {
     operation: 'ui.setTheme';
     theme: 'light' | 'dark';
-}
+} | {
+    operation: 'ui.openSettings';
+    screen: PluginSettingsScreen;
+};
 /** A press the bubble took (`bubbleGestures`): what the bubble does with it, and where the pointer was, in widget coordinates. */
 export interface BubbleGesture {
     action: BubbleAction;
@@ -29,6 +33,7 @@ export interface WidgetHostOptions {
     pluginPermissions?: {
         uiRead?: boolean;
         uiModify?: boolean;
+        uiNavigate?: boolean;
     };
     /** The client's UI language, BCP 47 (`navigator.language`, the Intl default); `en-US` when absent or malformed. */
     locale?: string;
