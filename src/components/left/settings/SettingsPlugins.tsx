@@ -77,6 +77,7 @@ function PluginRuntime({ plugin }: { plugin: PluginPackage }) {
             features: ['webAnimations'],
             context: { preview: false, canQuery: false },
             visible: true,
+            stoppedLabel: lang('WidgetStopped'),
             onResize: (nextHeight) => setHeight(Math.min(600, Math.max(50, nextHeight))),
             onError: (message) => setRuntimeError(message),
             onDead: (reason) => setRuntimeError(reason),
