@@ -438,6 +438,7 @@ let themeParams: Readonly<ThemeParams> = Object.freeze(completeThemeParams({}, '
 const WIDGET_EVENTS = ['themeChanged', 'activated', 'deactivated', 'chatDataChanged', 'publicDataChanged', 'contentSafeAreaChanged'];
 const widgetHandlers = new Map<string, Function[]>(WIDGET_EVENTS.map((t) => [t, []]));
 const themeCallbacks: Function[] = [];
+const pluginThemeCallbacks: ((theme: 'light' | 'dark') => void)[] = [];
 
 function fireWidgetEvent(type: string) {
   for (const cb of [...widgetHandlers.get(type)!]) { try { cb.call(G.TelegramWidget); } catch (e) { reportError(e); } }
@@ -458,6 +459,7 @@ export function setTheme(theme: unknown, notify: boolean) {
   if (!notify || !changed) return;
   fireWidgetEvent('themeChanged');
   for (const cb of [...themeCallbacks]) { try { cb(colorScheme); } catch (e) { reportError(e); } }
+  for (const cb of [...pluginThemeCallbacks]) { try { cb(colorScheme); } catch (e) { reportError(e); } }
 }
 
 let contentSafeArea: Readonly<ContentSafeArea> = NO_CONTENT_SAFE_AREA;
@@ -564,14 +566,43 @@ export function configureWidget(config: Record<string, unknown>) {
   walletAvailable = config.wallet === true && canQuery;
 
   if (Array.isArray(config.features) && config.features.includes('telegramWebZ')) {
-    G.TelegramWebZ = Object.freeze({
-      setTheme(theme: unknown) {
+    const permissions = typeof config.pluginPermissions === 'object' && config.pluginPermissions !== null
+      ? config.pluginPermissions as Record<string, unknown>
+      : {};
+    const api: Record<string, unknown> = {};
+
+    if (permissions.uiRead === true) {
+      Object.defineProperty(api, 'theme', {
+        enumerable: true,
+        get: () => colorScheme,
+      });
+      api.onThemeChange = (callback: unknown) => {
+        if (typeof callback !== 'function') {
+          throw new TypeError('TelegramWebZ.onThemeChange: expected a callback');
+        }
+        if (pluginThemeCallbacks.length >= MAX_HANDLERS_PER_EVENT) {
+          throw new RangeError(`TelegramWebZ.onThemeChange: maximum ${MAX_HANDLERS_PER_EVENT} listeners reached`);
+        }
+
+        const listener = callback as (theme: 'light' | 'dark') => void;
+        pluginThemeCallbacks.push(listener);
+        return () => {
+          const index = pluginThemeCallbacks.indexOf(listener);
+          if (index >= 0) pluginThemeCallbacks.splice(index, 1);
+        };
+      };
+    }
+
+    if (permissions.uiModify === true) {
+      api.setTheme = (theme: unknown) => {
         if (theme !== 'light' && theme !== 'dark') {
           throw new TypeError("TelegramWebZ.setTheme: theme must be 'light' or 'dark'");
         }
         host('plugin', JSON.stringify(['ui.setTheme', [theme]]));
-      },
-    });
+      };
+    }
+
+    G.TelegramWebZ = Object.freeze(api);
   } else {
     delete G.TelegramWebZ;
   }
