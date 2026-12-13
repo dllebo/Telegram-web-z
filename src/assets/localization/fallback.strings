@@ -4723,3 +4723,6 @@
 "PluginPermAccountSettings" = "Change account settings";
 "PluginPermAccountSettingsDesc" = "Change supported preferences; passwords, login codes, and session credentials are never exposed.";
 "PluginPermissionDenied" = "This plugin needs the “Change appearance and layout” permission. Grant it in plugin settings first.";
+"PluginActionNeedsTap" = "This command was blocked. Tap the button directly inside the open plugin panel and try again.";
+"PluginActionRejected" = "The app did not recognize this plugin command.";
+"PluginThemeCommandSent" = "The theme-change request was sent to the app. If the theme did not change, check the plugin permission.";
