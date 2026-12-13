@@ -298,10 +298,15 @@ function hostCall(kind: string, arg: string): string | number | undefined {
       } catch {}
       return;
     case 'plugin':
-      if (!config.features?.includes('telegramWebZ') || arg.length > 256) return;
+      if (!config.features?.includes('telegramWebZ') || arg.length > 512) return;
       try {
-        const [method, args] = JSON.parse(arg);
-        const message = { type: 'pluginCall' as const, method: typeof method === 'string' ? method.slice(0, 64) : '', args };
+        const [method, args, requestId] = JSON.parse(arg);
+        const message = {
+          type: 'pluginCall' as const,
+          method: typeof method === 'string' ? method.slice(0, 64) : '',
+          args,
+          ...(Number.isInteger(requestId) && requestId > 0 ? { requestId } : {}),
+        };
         post(activeGesture ? { ...message, gesture: activeGesture } : message);
       } catch {}
       return;
@@ -788,6 +793,7 @@ function handle(msg: HostToWorker) {
     case 'visibility': setVisible(!!msg.visible); return;
     // The bot's data or a request's answer, checked by WidgetHost; deferred under the CPU quota like a theme change, in order.
     case 'bridge': dispatch('bridge', msg.event); return;
+    case 'pluginResult': dispatch('pluginResult', msg); return;
   }
 }
 
