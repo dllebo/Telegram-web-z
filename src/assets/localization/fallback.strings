@@ -4692,3 +4692,4 @@
 "PluginClose" = "Close";
 "PluginRemove" = "Remove";
 "PluginFileInvalid" = "This file is not a valid Telegram Web Z plugin package.";
+"PluginRuntimeFailed" = "The plugin could not be started or was stopped by the sandbox.";
