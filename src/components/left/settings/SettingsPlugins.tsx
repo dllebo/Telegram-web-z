@@ -10,6 +10,7 @@ import {
 } from '../../../util/plugins';
 
 import { getActions, getGlobal, withGlobal } from '../../../global';
+import { selectChatMessage, selectCurrentMessageList, selectViewportIds } from '../../../global/selectors';
 import { forceMutation } from '../../../lib/fasterdom/fasterdom';
 import type { PluginSettingsScreen, WidgetHost } from '../../../lib/widget-sandbox';
 import { selectSharedSettings } from '../../../global/selectors/sharedState';
@@ -77,6 +78,7 @@ function PluginRuntime({
   const canReadUi = grantedPermissions.includes('ui.read');
   const canModifyUi = grantedPermissions.includes('ui.modify');
   const canNavigateUi = grantedPermissions.includes('ui.navigate');
+  const canReadMessages = grantedPermissions.includes('messages.read');
 
   useEffect(() => {
     let isCancelled = false;
@@ -98,7 +100,7 @@ function PluginRuntime({
         forceMutation(() => {
           host = new Runtime(mount, html, {
             theme: selectSharedSettings(getGlobal()).theme,
-            pluginPermissions: { uiRead: canReadUi, uiModify: canModifyUi, uiNavigate: canNavigateUi },
+            pluginPermissions: { uiRead: canReadUi, uiModify: canModifyUi, uiNavigate: canNavigateUi, messagesRead: canReadMessages },
             locale: lang.code,
             features: ['webAnimations', 'telegramWebZ'],
             context: { preview: false, canQuery: false },
@@ -116,6 +118,47 @@ function PluginRuntime({
               }
             },
             onPluginCall: (action) => {
+              if (action.operation === 'messages.getRecent') {
+                if (!hasPluginPermission(plugin.manifest.id, 'messages.read')) {
+                  throw new Error(lang('PluginMessagesReadDenied'));
+                }
+
+                const currentGlobal = getGlobal();
+                const currentMessageList = selectCurrentMessageList(currentGlobal);
+                if (!currentMessageList || currentMessageList.type !== 'thread') {
+                  return { messages: [] };
+                }
+
+                const viewportIds = selectViewportIds(
+                  currentGlobal,
+                  currentMessageList.chatId,
+                  currentMessageList.threadId,
+                ) || [];
+
+                const messages = viewportIds.slice(-action.limit).flatMap((messageId) => {
+                  const message = selectChatMessage(currentGlobal, currentMessageList.chatId, messageId);
+                  if (!message || message.isDeleted || message.isEphemeral) return [];
+
+                  const content = message.content;
+                  const text = content.text?.text || '';
+                  return [{
+                    id: message.id,
+                    date: message.date,
+                    outgoing: message.isOutgoing,
+                    text: text.slice(0, 1000),
+                    hasMedia: Boolean(
+                      content.photo || content.video || content.document || content.sticker
+                      || content.audio || content.voice || content.contact || content.pollId
+                      || content.todo || content.webPage || content.invoice || content.location
+                      || content.game || content.storyData || content.giveaway || content.giveawayResults
+                      || content.paidMedia || content.dice,
+                    ),
+                  }];
+                });
+
+                return { messages };
+              }
+
               if (action.operation === 'ui.openSettings') {
                 if (!hasPluginPermission(plugin.manifest.id, 'ui.navigate')) {
                   setPluginNotice(lang('PluginNavigationDenied'));
@@ -157,7 +200,7 @@ function PluginRuntime({
       hostRef.current?.destroy();
       hostRef.current = undefined;
     };
-  }, [plugin.manifest.id, plugin.source, lang.code, canReadUi, canModifyUi, canNavigateUi]);
+  }, [plugin.manifest.id, plugin.source, lang.code, canReadUi, canModifyUi, canNavigateUi, canReadMessages]);
 
   useEffect(() => {
     hostRef.current?.setTheme(theme);
@@ -173,6 +216,9 @@ function PluginRuntime({
       )}
       {plugin.manifest.permissions?.includes('ui.navigate') && !canNavigateUi && (
         <p className={styles.error}>{lang('PluginNavigationDenied')}</p>
+      )}
+      {plugin.manifest.permissions?.includes('messages.read') && !canReadMessages && (
+        <p className={styles.error}>{lang('PluginMessagesReadDenied')}</p>
       )}
       {pluginNotice && <p className={styles.error}>{pluginNotice}</p>}
       {runtimeError && <p className={styles.error}>{lang('PluginRuntimeFailed')}</p>}
