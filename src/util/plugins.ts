@@ -139,33 +139,3 @@ export function removePlugin(pluginId: string) {
   saveInstalledPlugins(getInstalledPlugins().filter((item) => item.package.manifest.id !== pluginId));
 }
 
-/**
- * Plugins execute in an opaque-origin iframe. They can draw only inside their own
- * panel; no app APIs, network requests, popups, or same-origin access are granted.
- */
-export function buildPluginSandboxDocument(source: string) {
-  const serializedSource = JSON.stringify(source)
-    .replace(/</g, '\\u003c')
-    .replace(/\u2028/g, '\\u2028')
-    .replace(/\u2029/g, '\\u2029');
-
-  return `<!doctype html>
-<html>
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'">
-<style>html,body{margin:0;min-height:100%;font-family:system-ui,sans-serif;color:CanvasText;background:Canvas}body{padding:16px;box-sizing:border-box}</style>
-</head>
-<body>
-<script>
-(() => {
-  const source = ${serializedSource};
-  const pluginScript = document.createElement('script');
-  pluginScript.textContent = source;
-  document.body.appendChild(pluginScript);
-})();
-</script>
-</body>
-</html>`;
-}
