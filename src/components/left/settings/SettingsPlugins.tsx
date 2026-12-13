@@ -58,13 +58,15 @@ function PluginRuntime({ plugin }: { plugin: PluginPackage }) {
   const hostRef = useRef<WidgetHost>();
   const [height, setHeight] = useState(160);
   const [runtimeError, setRuntimeError] = useState<string>();
-  const [permissionDenied, setPermissionDenied] = useState(false);
+  const [pluginNotice, setPluginNotice] = useState<string>();
+
+  const canModifyUi = hasPluginPermission(plugin.manifest.id, 'ui.modify');
 
   useEffect(() => {
     let isCancelled = false;
     setHeight(160);
     setRuntimeError(undefined);
-    setPermissionDenied(false);
+    setPluginNotice(undefined);
 
     async function startPlugin() {
       try {
@@ -89,19 +91,27 @@ function PluginRuntime({ plugin }: { plugin: PluginPackage }) {
             onError: (message) => setRuntimeError(message),
             onDead: (reason) => setRuntimeError(reason),
             onLoaded: () => setRuntimeError(undefined),
+            onDiag: (kind) => {
+              if (kind === 'activation-blocked') {
+                setPluginNotice(lang('PluginActionNeedsTap'));
+              } else if (kind === 'plugin-api-rejected') {
+                setPluginNotice(lang('PluginActionRejected'));
+              }
+            },
             onPluginCall: (action) => {
               if (action.operation !== 'ui.setTheme') return;
 
               if (!hasPluginPermission(plugin.manifest.id, 'ui.modify')) {
-                setPermissionDenied(true);
+                setPluginNotice(lang('PluginPermissionDenied'));
                 return;
               }
 
-              setPermissionDenied(false);
+              setPluginNotice(undefined);
               setSharedSettingOption({
                 theme: action.theme,
                 shouldUseSystemTheme: false,
               });
+              setPluginNotice(lang('PluginThemeCommandSent'));
             },
           });
           host.element.setAttribute('role', 'region');
@@ -123,11 +133,16 @@ function PluginRuntime({ plugin }: { plugin: PluginPackage }) {
   }, [plugin.manifest.id, plugin.source, lang.code]);
 
   return (
-    <div className={styles.pluginRuntime} style={`--plugin-height: ${height}px`}>
-      <div ref={mountRef} className={styles.pluginRuntimeMount} />
-      {permissionDenied && <p className={styles.error}>{lang('PluginPermissionDenied')}</p>}
+    <>
+      <div className={styles.pluginRuntime} style={`--plugin-height: ${height}px`}>
+        <div ref={mountRef} className={styles.pluginRuntimeMount} />
+      </div>
+      {plugin.manifest.permissions?.includes('ui.modify') && !canModifyUi && (
+        <p className={styles.error}>{lang('PluginPermissionDenied')}</p>
+      )}
+      {pluginNotice && <p className={styles.error}>{pluginNotice}</p>}
       {runtimeError && <p className={styles.error}>{lang('PluginRuntimeFailed')}</p>}
-    </div>
+    </>
   );
 }
 
