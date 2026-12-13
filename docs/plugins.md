@@ -36,6 +36,6 @@ The catalog is served from `public/plugin-catalog.json`. Each entry includes dis
 
 ## Installing from a Telegram message
 
-Send a `.tgplugin` file as a document. Tapping the document opens the app's installation dialog. The plugin is not stored or run until the user confirms installation. The optional “Enable immediately after installation” setting controls its initial enabled state.
+Send a `.tgplugin` file as a document. Tapping the document opens the app's installation dialog. The plugin is not stored or run until the user confirms installation. Newly installed plugins are disabled by default; the optional “Enable immediately after installation” checkbox is an explicit opt-in.
 
 Do not place secrets, API tokens or account credentials in plugin packages. Future plugin APIs will use explicit capabilities and user-granted permissions.
